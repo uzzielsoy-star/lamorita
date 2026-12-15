@@ -1,0 +1,51 @@
+rules_version = '2';
+// Reglas de seguridad de La Morita. Cada quien entra con su cuenta de Google.
+// Quién puede qué se controla desde la app (Más > Equipo); aquí solo se define el dueño.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ✏️ CAMBIA ESTE CORREO por el de Google con el que vas a entrar tú (puedes poner varios separados por coma).
+    function duenos() { return ['uzzielsoy@gmail.com']; }
+
+    function conCuenta() { return request.auth != null && request.auth.token.email_verified == true; }
+    function correo() { return request.auth.token.email.lower(); }
+    function esDueno() { return conCuenta() && correo() in duenos(); }
+    function accesoRef() { return /databases/$(database)/documents/acceso/$(correo()); }
+    function tieneAcceso() { return conCuenta() && exists(accesoRef()) && get(accesoRef()).data.activo == true; }
+    function permiso(k) { return tieneAcceso() && get(accesoRef()).data[k] == true; }
+    function esAdmin() { return esDueno() || permiso('admin'); }
+    function miembro() { return esDueno() || tieneAcceso(); }
+    function vende() { return esAdmin() || permiso('vende'); }
+    function cocina() { return esAdmin() || permiso('cocina'); }
+    function miId() { return get(accesoRef()).data.miembroId; }
+
+    match /acceso/{mail} {
+      allow read: if conCuenta() && (mail == correo() || esAdmin());
+      allow write: if esAdmin();
+    }
+    match /config/{id}    { allow read: if miembro(); allow write: if esAdmin(); }
+    match /equipo/{id}    { allow read: if miembro(); allow write: if esAdmin(); }
+    match /productos/{id} { allow read: if miembro(); allow write: if esAdmin(); }
+    match /pagos/{id}     { allow read: if miembro(); allow write: if esAdmin(); }
+    match /clientes/{id}  { allow read: if miembro(); allow create, update: if vende(); allow delete: if esAdmin(); }
+
+    // Ventas: administración ve todo; cocina ve todo y solo marca "listo"; cada vendedor ve y edita las suyas.
+    match /pedidos/{id} {
+      allow read: if esAdmin() || cocina() || (vende() && resource.data.vendedorId == miId());
+      allow create: if esAdmin() || (vende() && request.resource.data.vendedorId == miId());
+      allow update: if esAdmin()
+        || (vende() && resource.data.vendedorId == miId() && request.resource.data.vendedorId == miId())
+        || (cocina() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preparado', 'actualizado']));
+      allow delete: if esAdmin();
+    }
+
+    // Cocina: horneadas, insumos, compras y sus movimientos (administración también entra aquí).
+    match /produccion/{id}  { allow read, write: if cocina(); }
+    match /insumos/{id}     { allow read, write: if cocina(); }
+    match /movimientos/{id} { allow read, write: if cocina(); }
+    match /compras/{id}     { allow read, write: if cocina(); }
+    match /tickets/{id}     { allow read, write: if cocina(); }
+    match /recetas/{id}     { allow read: if miembro(); allow write: if esAdmin(); }
+    match /archivo/{anio}   { allow read, write: if esAdmin(); }
+  }
+}

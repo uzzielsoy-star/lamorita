@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La Morita</title>
+  <meta name="description" content="Ventas, tiendas, cocina y comisiones de La Morita.">
+  <meta name="theme-color" content="#6B1F87" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F0F10" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="La Morita">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <header class="appbar">
+      <a class="wm" href="#" aria-label="La Morita, inicio">l<b>amor</b>ita</a>
+      <span class="appbar-sp"></span>
+      <span id="sync" class="sync" role="status" hidden></span>
+      <span id="demo-chip" class="demo-chip" hidden>Vista previa</span>
+    </header>
+    <main id="view"><div class="boot"><span class="spinner" aria-hidden="true"></span><p>Abriendo La Morita…</p></div></main>
+    <nav id="tabs" class="tabs" aria-label="Secciones" hidden></nav>
+    <button id="fab" class="fab" type="button" aria-label="Nueva venta" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </div>
+  <div id="layers"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
