@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra sin señal. Los datos los maneja Firebase (también sin señal).
-const CACHE = 'lamorita-v10';  // súbele el número cuando cambies archivos, para que todos reciban la versión nueva
+const CACHE = 'lamorita-v11';  // súbele el número cuando cambies archivos, para que todos reciban la versión nueva
 const BASICO = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const BASICO = [
   './js/views/impresora.js',
   './js/views/guia.js',
   './js/views/historias.js',
+  './js/logo.js',
   './js/mascota.js',
   './js/animaciones.js',
   './js/views/mapa.js',

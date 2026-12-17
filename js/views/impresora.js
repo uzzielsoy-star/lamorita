@@ -48,7 +48,7 @@ export function abrirImpresora({ alListo } = {}) {
       <div class="fv-row"><span class="fv-label">Ancho del papel</span>${seg('ancho', [['58', '58 mm'], ['80', '80 mm']], String(st.ancho))}</div>
       <div class="fv-row"><span class="fv-label">Copias</span>${seg('copias', [['1', '1'], ['2', '2 (tienda y tú)']], String(st.copias))}</div>
       <div class="fv-row"><span class="fv-label">Logo arriba</span>${seg('logo', [['si', 'Sí'], ['no', 'No']], st.logo)}</div>
-      ${st.logo === 'si' && S.me?.admin ? `<div class="imp-estado">${ic('image')}<span class="row-main">${S.config.logoTicket ? 'Tu logo<small>Se imprime en blanco y negro</small>' : 'Logo de letra "lamorita"<small>Sube el tuyo: mejor oscuro sobre fondo blanco</small>'}</span>
+      ${st.logo === 'si' && S.me?.admin ? `<div class="imp-estado">${ic('image')}<span class="row-main">${S.config.logoTicket ? 'Tu logo<small>Se imprime en blanco y negro</small>' : 'Logo de lamorita<small>Si quieres otro, sube el tuyo: mejor oscuro sobre fondo blanco</small>'}</span>
         <label class="btn soft sm">${S.config.logoTicket ? 'Cambiar' : 'Subir logo'}<input type="file" accept="image/*" id="imp-logo" hidden></label>
         ${S.config.logoTicket ? '<button type="button" class="btn ghost sm" data-act="quitarLogo">Quitar</button>' : ''}</div>` : ''}
       <span class="fv-label">Así sale el ticket</span>

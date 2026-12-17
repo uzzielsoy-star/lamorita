@@ -1,4 +1,5 @@
 // Venta: formulario en una sola pantalla (la nota se llena sola), detalle de la nota y liquidación de consignaciones.
+import { LOGO } from '../logo.js';
 import {
   S, ESTATUS, PAGOS, TIPOS, prodMap, cliMap, vendedores, guardarPedido, nombreCliente, nombreMiembro, todosPedidos,
   textoNota, totalesItems, subscribe, marcarEntregado, marcarCobrado, borrarPedido, liquidar, statsClientes, semanaPagadaDe, reparto,
@@ -91,7 +92,7 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
         <div class="fv-row"><span class="fv-label">Precio</span>${seg('tipo', Object.entries(TIPOS), st.tipo)}</div>
       </section>
       <section class="nota nota-form" aria-label="Productos de la nota">
-        <header class="nota-head"><span class="wm">l<b>amor</b>ita</span><span class="nota-folio">${editando ? `Nota ${folio(pedido.id)}` : 'Nota nueva'}</span></header>
+        <header class="nota-head"><span class="wm">${LOGO}</span><span class="nota-folio">${editando ? `Nota ${folio(pedido.id)}` : 'Nota nueva'}</span></header>
         <div class="nota-lineas">${lineas || '<p class="muted">No hay productos activos. Agrégalos en Más, Productos.</p>'}</div>
         <div class="nota-total"><span>Total</span><b class="fv-tot2"></b></div>
       </section>
@@ -264,7 +265,7 @@ export function notaHtml(p, { costo = false } = {}) {
   }).join('');
   const sumaItems = totalesItems(p.items).total;
   return `<article class="nota">
-    <header class="nota-head"><span class="wm">l<b>amor</b>ita</span><span class="nota-folio">Nota ${folio(p.id)}<small>${esc(fmtFecha(p.fecha, { year: true, dow: true, time: true }))}</small></span></header>
+    <header class="nota-head"><span class="wm">${LOGO}</span><span class="nota-folio">Nota ${folio(p.id)}<small>${esc(fmtFecha(p.fecha, { year: true, dow: true, time: true }))}</small></span></header>
     <div class="nota-cliente"><small>Cliente</small><b>${esc(nombreCliente(p.clienteId))}</b></div>
     <table class="nota-tabla"><thead><tr><th class="n">Cant.</th><th>Producto</th><th class="n">Importe</th></tr></thead><tbody>${rows || '<tr><td colspan="3" class="muted">Sin productos</td></tr>'}</tbody></table>
     <div class="nota-total"><span>Total</span><b>${money(p.total)}</b></div>

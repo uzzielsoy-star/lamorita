@@ -58,9 +58,9 @@ button { cursor: pointer; }
 [hidden] { display: none !important; }
 
 /* ---------- marca */
-.wm { font-weight: 900; letter-spacing: -0.03em; color: var(--ink); text-decoration: none; font-size: 24px; line-height: 1; }
-.wm b { color: var(--mora); font-weight: 900; }
-.wm.big { font-size: 46px; margin-bottom: 18px; }
+.wm { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; font-size: 24px; line-height: 1; }
+.wm .lg { display: block; height: 1.15em; width: 4.66em; }
+.wm.big { font-size: 40px; margin-bottom: 18px; justify-content: center; }
 
 /* ---------- armazón */
 .appbar {

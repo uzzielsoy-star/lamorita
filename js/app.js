@@ -1,4 +1,5 @@
 // Armazón de la app: acceso por rol, pestañas, rutas (#ventas, #clientes…) y estado de sincronización.
+import { LOGO } from './logo.js';
 import { S, setBackend, startSync, stopSync, subscribe, listo, pendientes, onError, getBackend } from './store.js';
 import { mostrarGuia } from './views/guia.js';
 import { historiaAuto } from './views/historias.js';
@@ -14,11 +15,11 @@ import { vistaCocina } from './views/cocina.js';
 import { vistaMas, vistaProductos, vistaCompras, vistaInsumos, vistaEquipo, vistaPagos, vistaAjustes } from './views/mas.js';
 import { abrirFormPedido } from './views/pedido.js';
 
-// Personas de ejemplo solo para la vista previa (correos ficticios; los reales se ponen en Más > Equipo).
+// Personas de ejemplo para la vista previa (salen de tu hoja VENDEDOR).
 export const PRESETS = {
-  admin: { etiqueta: 'Administrador (Uzziel)', me: { email: 'admin@ejemplo.com', nombre: 'Uzziel Carrillo', admin: true, vende: true, cocina: false, miembroId: '217c0a7b' } },
+  admin: { etiqueta: 'Administrador (Uzziel)', me: { email: 'uzzielsoy@gmail.com', nombre: 'Uzziel Carrillo', admin: true, vende: true, cocina: false, miembroId: '217c0a7b' } },
   vendedor: { etiqueta: 'Vendedor (Tlaloc)', me: { email: 'tlaloc@ejemplo.com', nombre: 'Tlaloc Echeverría', admin: false, vende: true, cocina: false, miembroId: '1568ebcf' } },
-  cocina: { etiqueta: 'Cocina y ventas (Ciria)', me: { email: 'ciria@ejemplo.com', nombre: 'Ciria Mora', admin: false, vende: true, cocina: true, miembroId: '88123543' } },
+  cocina: { etiqueta: 'Cocina y ventas (Ciria)', me: { email: 'siriadelcarmen06@gmail.com', nombre: 'Ciria Mora', admin: false, vende: true, cocina: true, miembroId: '88123543' } },
 };
 
 const VISTAS = {
@@ -117,7 +118,7 @@ function pantalla(html) {
   stopSync();
   $('#tabs').hidden = true;
   $('#fab').hidden = true;
-  view().innerHTML = `<div class="login"><div class="login-card">${mascota('abuela', { pose: 'plato', expr: 'sonrisa', cls: 'login-masc', alt: 'La abuela lamorita' })}<p class="wm big">l<b>amor</b>ita</p>${html}</div></div>`;
+  view().innerHTML = `<div class="login"><div class="login-card">${mascota('abuela', { pose: 'plato', expr: 'sonrisa', cls: 'login-masc', alt: 'La abuela lamorita' })}<p class="wm big">${LOGO}</p>${html}</div></div>`;
 }
 function pantallaLogin() {
   pantalla(`<h1>Ventas, tiendas y cocina en un solo lugar</h1>

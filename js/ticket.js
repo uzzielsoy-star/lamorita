@@ -1,6 +1,7 @@
 // Tickets para impresora térmica (ESC/POS, 58 u 80 mm).
 // Tres formas de imprimir: Bluetooth directo (Chrome en Android o computadora), la app RawBT (Android, para
 // impresoras Bluetooth "clásicas" que no aparecen en el navegador) y la impresión normal del sistema.
+import { logoNegroURL } from './logo.js';
 import { S, prodMap, nombreCliente, nombreMiembro, ESTATUS, PAGOS } from './store.js';
 import { money, folio, fmtFecha, lsGet, lsSet, nowIso } from './util.js';
 
@@ -88,14 +89,12 @@ export const PUNTOS = { 58: 384, 80: 576 };
 const cargarImagen = src => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo leer la imagen.')); i.src = src; });
 
 async function lienzoDefault() {
-  try { await document.fonts?.load('900 160px Nunito'); } catch { /* sin fuente */ }
+  const img = await cargarImagen(logoNegroURL());
   const c = document.createElement('canvas');
-  c.width = 900; c.height = 260;
+  c.width = 1200; c.height = 296;
   const x = c.getContext('2d');
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  x.fillStyle = '#000'; x.textBaseline = 'middle'; x.textAlign = 'center';
-  x.font = "900 170px Nunito, 'Arial Rounded MT Bold', Arial, sans-serif";
-  x.fillText('lamorita', c.width / 2, c.height / 2);
+  x.drawImage(img, 0, 0, c.width, c.height);
   return c;
 }
 

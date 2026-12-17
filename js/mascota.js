@@ -1,5 +1,5 @@
 // La familia lamorita: la abuela mora y sus nietos, dibujados como calcomanía (fuente: personajes/ del proyecto).
-// mascota('abuela', { pose: 'plato' | 'abrazo' | 'ay' | 'cabeza', expr: 'sonrisa' | 'platicando' | 'consejo' | 'sorpresa' | 'dormida' })
+// mascota('abuela', { pose: 'plato' | 'abrazo' | 'ay' | 'cabeza', expr: 'sonrisa' | 'platicando' | 'consejo' | 'sorpresa' | 'dormida' | 'guiño' })
 // mascota('nieta' | 'nieto' | 'chiquita')
 const INK = '#1F140F', CR = '#FBF1E3', P = '#833089', PD = '#5A1C60', PL = '#A24FAA', CK = '#D59A5B', PK = '#EE86AE';
 let n = 0;
@@ -62,7 +62,7 @@ function caraAbuela(expr, u) {
   const ceja = (x, y, rot) => `<rect x="${x - 13}" y="${y}" width="26" height="10" rx="5" fill="#D8D2DC" stroke="${INK}" stroke-width="4.5" transform="rotate(${rot} ${x} ${y + 5})"/>`;
   const ojos = {
     sonrisa: arco(174) + arco(226), platicando: arco(174) + arco(226), dormida: arco(174, true) + arco(226, true),
-    consejo: arco(174) + punto(226, 215), sorpresa: punto(174) + punto(226),
+    consejo: arco(174) + punto(226, 215), guiño: punto(174) + arco(226), sorpresa: punto(174) + punto(226),
   }[expr] || arco(174) + arco(226);
   const cejas = {
     consejo: ceja(174, 175, -4) + ceja(226, 163, 10), sorpresa: ceja(174, 161, -12) + ceja(226, 161, 12),
