@@ -3,15 +3,17 @@ import {
   S, SABORES, ESQUEMAS, CATEGORIAS, guardarProducto, guardarReceta, guardarCompra, borrarCompra, guardarTicket, leerTicket, borrar,
   guardarMiembro, guardarConfig, importar, respaldo, csvVentas, archivarAnio, deudasSemana, nombrePersona, insMap, costoTanda,
   costoCalculado, lineasDe, categoriaDe, guardarInsumo, pctCocina, condiciones, condicionEn, pctDeCondicion, pctComisionGeneral, reparto, sumaReparto,
+  historialCon, sePuedeCerrar, abierta,
 } from '../store.js';
 import { abrirImpresora } from './impresora.js';
 import { mostrarGuia } from './guia.js';
 import { onAct, openSheet, toast, field, check, seg, bindSeg, segVal, pill, empty, confirmar } from '../ui.js';
-import { esc, money, money0, fmtNum, pct, fmtFecha, todayIso, MESES_LARGO, semanaActual } from '../util.js';
+import { esc, money, money0, fmtNum, pct, fmtFecha, todayIso, toLocalIso, MESES_LARGO, semanaActual } from '../util.js';
 import { ic } from '../icons.js';
 import { htmlInsumos, accionesInsumos } from './cocina.js';
 import { abrirRegistrarPago, textoSemanas } from './panel.js';
-import { cambiarRol, cerrarSesion, PRESETS } from '../app.js';
+import { cambiarRol, cerrarSesion } from '../app.js';
+import { VERSION, FECHA_VERSION } from '../version.js';
 
 const sabor = p => (p?.sabor === 'nuez' ? 'nuez' : p?.sabor === 'canela' ? 'canela' : 'otro');
 const head = (titulo, sub = '', extra = '') => `<div class="page-head with-back"><a class="icon-btn" href="#mas" aria-label="Volver a Más">${ic('back')}</a><div><h1>${esc(titulo)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${extra}</div>`;
@@ -58,7 +60,7 @@ export const vistaMas = {
       guia: () => mostrarGuia({ forzar: true }),
       rol: d => cambiarRol(d.rol),
       reiniciar: async () => {
-        if (await confirmar({ titulo: 'Reiniciar la vista previa', texto: 'Se borran los cambios que hiciste aquí y se vuelven a cargar tus datos de AppSheet.', ok: 'Reiniciar', peligro: true })) {
+        if (await confirmar({ titulo: 'Reiniciar la vista previa', texto: 'Se borran los cambios que hiciste aquí y se vuelven a cargar los datos de ejemplo.', ok: 'Reiniciar', peligro: true })) {
           S.reiniciarDemo?.();
         }
       },
@@ -84,13 +86,13 @@ export const vistaMas = {
         ${S.mode !== 'demo' ? `<button class="btn soft sm" data-act="salir">${ic('logout')} Salir</button>` : ''}
       </section>
       ${S.mode === 'demo' ? `<section class="card demo-card"><h2>Ver la app como</h2>
-        <p class="muted small">Así la verá cada persona del equipo según su permiso.</p>
-        <div class="chips">${Object.entries(PRESETS).map(([k, p]) => `<button type="button" class="chip${S.rolDemo === k ? ' on' : ''}" data-act="rol" data-rol="${k}" aria-pressed="${S.rolDemo === k}">${esc(p.etiqueta)}</button>`).join('')}</div>
+        <p class="muted small">Así la ve cada persona según su permiso. Las tiendas, ventas y personas de aquí son inventadas.</p>
+        <div class="chips">${Object.entries(S.rolesDemo || {}).map(([k, p]) => `<button type="button" class="chip${S.rolDemo === k ? ' on' : ''}" data-act="rol" data-rol="${k}" aria-pressed="${S.rolDemo === k}">${esc(p.etiqueta)}</button>`).join('')}</div>
         <button class="btn ghost sm" data-act="reiniciar">${ic('refresh')} Reiniciar vista previa</button></section>` : ''}
       <ul class="menu">${items.map(([href, icon, t, sub]) => `<li><a href="#${href}" class="row">${ic(icon, 'menu-ic')}<span class="row-main"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${ic('next', 'chev')}</a></li>`).join('')}
         <li><button type="button" class="row" data-act="guia">${ic('flag', 'menu-ic')}<span class="row-main"><b>Guía de primeros pasos</b><small>Lo básico de la app, en un minuto</small></span>${ic('next', 'chev')}</button></li>
         <li><button type="button" class="row" data-act="impresora">${ic('print', 'menu-ic')}<span class="row-main"><b>Impresora de tickets</b><small>Conectar e imprimir notas para la tienda</small></span>${ic('next', 'chev')}</button></li></ul>
-      <p class="muted small center">La Morita, galletas caseras. App v3.</p>`;
+      <p class="muted small center">La Morita, galletas caseras. Versión ${VERSION}, ${FECHA_VERSION}.</p>`;
   },
 };
 
@@ -250,7 +252,7 @@ export const vistaCompras = {
     const xs = [...S.compras].sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
     const mes = todayIso().slice(0, 7);
     const d = new Date();
-    const mesAnt = new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 7);
+    const mesAnt = toLocalIso(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7);
     const porCat = {};
     let tot = 0;
     xs.filter(c => (c.fecha || '').startsWith(mes)).forEach(c => lineasDe(c).forEach(l => { const k = categoriaDe(l); porCat[k] = (porCat[k] || 0) + (+l.total || 0); tot += +l.total || 0; }));
@@ -434,7 +436,7 @@ function abrirMiembro(m = {}) {
         ${field('Comisión, de la ganancia de lo que vende', `<span class="suffix"><input type="number" name="comision" inputmode="decimal" step="0.1" min="0" max="100" value="${+(pctDeCondicion(vigente) * 100).toFixed(2)}"><i>%</i></span>`, { hint: `La general es ${pct(general, 1)}: el ${pct(S.config.pctVendedores)} del ${pct(S.config.pctSueldos)} de la ganancia, como en tu hoja. Aquí puedes darle otra.` })}
         <div id="sueldo-box"${vigente.esquema === 'sueldo' ? '' : ' hidden'}>
           ${field('Sueldo fijo por semana', `<span class="suffix"><input type="number" name="sueldoSemanal" inputmode="decimal" step="50" min="0" value="${vigente.sueldoSemanal || ''}"><i>$</i></span>`, { hint: 'Se le paga cada semana aunque no venda.' })}</div>
-        ${field('A partir de', `<input type="date" name="desde" value="${esc(m.id && vigente.desde !== '0000-01-01' ? vigente.desde : hoy)}">`, { hint: 'Si cambias su comisión o su sueldo, las semanas de antes se quedan como estaban. Cuenta completa la semana de esta fecha.' })}
+        ${field('A partir de', `<input type="date" name="desde" value="${esc(futuras.length ? vigente.desde : hoy)}">`, { hint: 'Si cambias su comisión o su sueldo, las semanas de antes se quedan como estaban. Cuenta completa la semana de esta fecha.' })}
         ${historia.length ? `<p class="muted small">Historial: ${historia.map(c => `${c.desde === '0000-01-01' ? 'al inicio' : `desde ${esc(fmtFecha(c.desde, { year: true }))}`}, ${esc(textoCondicion(c))}`).join('; ')}.</p>` : ''}
         <p class="calc" id="esq-ej"></p>
       </div>
@@ -464,9 +466,9 @@ function abrirMiembro(m = {}) {
       if (f.vende.checked && esquema === 'sueldo' && !(+f.sueldoSemanal.value > 0)) { toast('Escribe el sueldo fijo por semana.', { tono: 'bad' }); return; }
       const com = f.comision.value === '' ? null : Math.round(+f.comision.value * 100) / 10000;
       const nueva = {
-        desde: f.desde.value || hoy, esquema,
+        desde: (f.vende.checked && f.desde.value) || hoy, esquema: f.vende.checked ? esquema : 'comision',
         comision: com == null || Math.abs(com - general) < 1e-6 ? null : com,
-        sueldoSemanal: esquema === 'sueldo' ? +f.sueldoSemanal.value || 0 : 0,
+        sueldoSemanal: f.vende.checked && esquema === 'sueldo' ? +f.sueldoSemanal.value || 0 : 0,
       };
       // Solo se agrega una condición nueva si cambió algo respecto a la que había en esa fecha.
       const previa = condicionEn(m, nueva.desde);
@@ -500,7 +502,7 @@ export const vistaPagos = {
       const para = !p.para || p.para === 'todos' ? null : p.para;
       const total = p.montos ? Object.values(p.montos).reduce((a, b) => a + (+b || 0), 0)
         : (p.semanas || []).reduce((a, sem) => a + deudasSemana(p.anio, +sem).filter(x => !para || x.persona === para).reduce((b, x) => b + x.monto, 0), 0);
-      return `<li class="row-static"><span class="row-main"><b>${p.fecha ? esc(fmtFecha(p.fecha, { year: true })) : 'Sin fecha'}, ${esc(para ? nombrePersona(para) : 'todos')}</b><small>Semanas ${esc(textoSemanas((p.semanas || []).map(sem => ({ anio: +p.anio, sem: +sem }))))}${p.nota ? `. ${esc(p.nota)}` : ''}</small></span>
+      return `<li class="row-static"><span class="row-main"><b>${p.fecha ? esc(fmtFecha(p.fecha, { year: true })) : 'Sin fecha'}, ${esc(para ? nombrePersona(para) : 'todos')}</b><small>${(p.semanas || []).length === 1 ? 'Semana' : 'Semanas'} ${esc(textoSemanas((p.semanas || []).map(sem => ({ anio: +p.anio, sem: +sem }))))}${p.nota ? `. ${esc(p.nota)}` : ''}</small></span>
         <span class="row-side"><b>${money(total)}</b></span><button class="icon-btn" data-act="del" data-id="${esc(p.id)}" aria-label="Quitar pago">${ic('trash')}</button></li>`;
     }).join('')}</ul>` : empty('Aún no hay pagos registrados.');
   },
@@ -533,8 +535,9 @@ export const vistaAjustes = {
       guardar: () => {
         const f = el.querySelector('#aj-form');
         const p = n => Math.min(100, Math.max(0, +f[n].value || 0)) / 100;
+        const pcts = { pctSueldos: p('pctSueldos'), pctVendedores: p('pctVendedores') };
         guardarConfig({
-          negocio: f.negocio.value.trim() || 'La Morita', pctSueldos: p('pctSueldos'), pctVendedores: p('pctVendedores'), pctCocina: null, pctComision: null,
+          negocio: f.negocio.value.trim() || 'La Morita', ...pcts, historialPct: historialCon(pcts), pctCocina: null, pctComision: null,
           diasResurtir: Math.max(1, +f.diasResurtir.value || 7), diasCredito: Math.max(1, +f.diasCredito.value || 15), pagosDesde: +f.pagosDesde.value || new Date().getFullYear(),
         });
         toast('Ajustes guardados.');
@@ -543,8 +546,9 @@ export const vistaAjustes = {
       csv: () => descargar(`lamorita-ventas-${todayIso()}.csv`, csvVentas(), 'text/csv;charset=utf-8'),
       archivar: async d => {
         const y = +d.y;
-        if (!(await confirmar({ titulo: `Cerrar el año ${y}`, texto: `Las ventas de ${y} se guardan juntas en un solo archivo de solo lectura. Siguen en el panel y en las listas, y la app carga más rápido y gasta menos de tu plan gratis de Firebase.`, ok: `Cerrar ${y}` }))) return;
-        try { const n = await archivarAnio(y); toast(`${y} cerrado: ${n} ventas archivadas.`); } catch (e) { toast(e.message, { tono: 'bad' }); }
+        const faltan = S.pedidos.filter(p => p.fecha.startsWith(String(y)) && abierta(p)).length;
+        if (!(await confirmar({ titulo: `Cerrar el año ${y}`, texto: `Las ventas de ${y} se guardan juntas y ya no se editan. Tú las sigues viendo; el resto del equipo deja de verlas.${faltan ? ` ${faltan === 1 ? 'Una venta que sigue pendiente se queda abierta' : `${faltan} ventas que siguen pendientes se quedan abiertas`}.` : ''}`, ok: `Cerrar ${y}` }))) return;
+        try { const r = await archivarAnio(y); toast(`${y} cerrado: ${r.cerradas} ventas guardadas${r.abiertas ? `; ${r.abiertas} pendientes siguen abiertas` : ''}.`, { ms: 6000 }); } catch (e) { toast(e.message, { tono: 'bad' }); }
       },
     });
     el.addEventListener('change', async e => {
@@ -580,14 +584,14 @@ export const vistaAjustes = {
         <div class="grid2">${pctIn('pctSueldos', c.pctSueldos, 'Sueldos, de la ganancia', 'El resto queda para el negocio.')}
         ${pctIn('pctVendedores', c.pctVendedores, 'Vendedores, de los sueldos', 'El resto es para cocina.')}</div>
         <p class="calc" id="aj-calc"></p>
+        <p class="field-hint">Si los cambias, cuentan desde la semana en curso; las semanas de antes se quedan como estaban.</p>
         <div class="grid2">${field('Días para resurtir', `<input type="number" name="diasResurtir" inputmode="numeric" min="1" value="${c.diasResurtir}">`, { hint: 'Si una tienda aún no tiene historial.' })}
         ${field('Días para cobrar crédito', `<input type="number" name="diasCredito" inputmode="numeric" min="1" value="${c.diasCredito}">`, { hint: 'Después avisa que está atrasado.' })}</div>
         ${field('Controlar pagos de sueldos desde', `<input type="number" name="pagosDesde" inputmode="numeric" min="2020" max="2100" value="${c.pagosDesde}">`, { hint: 'Las semanas de años anteriores no salen como pendientes.' })}`;
       pintarCalc(form);
     }
-    const anio = new Date().getFullYear();
-    const viejos = [...new Set(S.pedidos.map(p => +p.fecha.slice(0, 4)))].filter(y => y < anio).sort();
-    this.el.querySelector('#aj-arch').innerHTML = viejos.length ? `<section class="card"><h2>Cerrar años pasados</h2><p class="muted">Junta las ventas de un año terminado en un solo archivo: siguen apareciendo en el panel pero ya no se editan.</p>
+    const viejos = [...new Set(S.pedidos.filter(p => !abierta(p)).map(p => +p.fecha.slice(0, 4)))].filter(sePuedeCerrar).sort();
+    this.el.querySelector('#aj-arch').innerHTML = viejos.length ? `<section class="card"><h2>Cerrar años pasados</h2><p class="muted">Junta las ventas de un año viejo en un solo archivo: siguen en tu panel pero ya no se editan. El año pasado se queda abierto, porque de ahí salen Resurtir, el plan de cocina y los sueldos.</p>
       <div class="foot-row">${viejos.map(y => `<button class="btn soft" data-act="archivar" data-y="${y}">Cerrar ${y}</button>`).join('')}</div></section>` : '';
   },
 };

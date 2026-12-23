@@ -1,5 +1,5 @@
 // Base de datos local (vista previa): todo vive en este navegador. Misma interfaz que la de Firebase.
-export function createLocalBackend({ storageKey = 'lamorita-vista-previa-v3', user } = {}) {
+export function createLocalBackend({ storageKey = 'lamorita-vista-previa-v4', user } = {}) {
   const cols = {};
   const listeners = [];
   const col = n => (cols[n] ||= new Map());

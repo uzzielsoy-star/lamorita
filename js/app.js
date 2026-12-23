@@ -1,12 +1,12 @@
 // Armazón de la app: acceso por rol, pestañas, rutas (#ventas, #clientes…) y estado de sincronización.
 import { LOGO } from './logo.js';
-import { S, setBackend, startSync, stopSync, subscribe, listo, pendientes, onError, getBackend } from './store.js';
+import { S, setBackend, startSync, stopSync, subscribe, listo, pendientes, onError, getBackend, ponerAlDia } from './store.js';
 import { mostrarGuia } from './views/guia.js';
 import { historiaAuto } from './views/historias.js';
 import { contarTodo } from './animaciones.js';
 import { mascota } from './mascota.js';
 import { closeAllSheets, toast } from './ui.js';
-import { esc, lsGet, lsSet, $ } from './util.js';
+import { esc, lsGet, lsSet, lsDel, $ } from './util.js';
 import { ic } from './icons.js';
 import { vistaVentas } from './views/ventas.js';
 import { vistaClientes } from './views/clientes.js';
@@ -14,13 +14,6 @@ import { vistaPanel, vistaSemana } from './views/panel.js';
 import { vistaCocina } from './views/cocina.js';
 import { vistaMas, vistaProductos, vistaCompras, vistaInsumos, vistaEquipo, vistaPagos, vistaAjustes } from './views/mas.js';
 import { abrirFormPedido } from './views/pedido.js';
-
-// Personas de ejemplo para la vista previa (salen de tu hoja VENDEDOR).
-export const PRESETS = {
-  admin: { etiqueta: 'Administrador (Uzziel)', me: { email: 'uzzielsoy@gmail.com', nombre: 'Uzziel Carrillo', admin: true, vende: true, cocina: false, miembroId: '217c0a7b' } },
-  vendedor: { etiqueta: 'Vendedor (Tlaloc)', me: { email: 'tlaloc@ejemplo.com', nombre: 'Tlaloc Echeverría', admin: false, vende: true, cocina: false, miembroId: '1568ebcf' } },
-  cocina: { etiqueta: 'Cocina y ventas (Ciria)', me: { email: 'siriadelcarmen06@gmail.com', nombre: 'Ciria Mora', admin: false, vende: true, cocina: true, miembroId: '88123543' } },
-};
 
 const VISTAS = {
   ventas: { v: vistaVentas, tab: 'ventas', fab: true },
@@ -114,6 +107,8 @@ function mensajeError(accion, e) {
 }
 
 function pantalla(html) {
+  closeAllSheets({ history: false });
+  document.querySelector('.toast')?.remove();
   S.me = null;
   stopSync();
   $('#tabs').hidden = true;
@@ -135,6 +130,23 @@ function pantallaSinAcceso(user, inactivo = false) {
   $('#btn-salir').addEventListener('click', () => getBackend().signOut());
 }
 
+const permisos = a => JSON.stringify([a?.nombre || '', !!a?.admin, !!a?.vende, !!a?.cocina, a?.miembroId || null, a?.activo !== false]);
+const entrarCon = (user, acc) => entrar({ email: user.email, nombre: acc.nombre || user.nombre, admin: !!acc.admin, vende: !!acc.vende, cocina: !!acc.cocina, miembroId: acc.miembroId || null });
+// Si este teléfono ya había entrado, abre de una vez con el acceso guardado y lo confirma por detrás: con mala señal no hay
+// que esperar. Si el administrador lo cambió o lo apagó, se aplica en cuanto llega la respuesta.
+async function abrirConGuardado(user) {
+  const key = `lm-acc-${user.email}`;
+  const guardado = lsGet(key);
+  if (!guardado || guardado.activo === false) { resolverAcceso(user); return; }
+  entrarCon(user, guardado);
+  let acc;
+  try { acc = await getBackend().get('acceso', user.email); } catch { return; } // sin señal: se queda con lo guardado
+  if (S.me?.email !== user.email) return; // mientras tanto salió o entró otra persona
+  if (!acc) { if (navigator.onLine) { lsDel(key); resolverAcceso(user); } return; }
+  if (acc.activo === false) { lsSet(key, acc); pantallaSinAcceso(user, true); return; }
+  lsSet(key, acc);
+  if (permisos(acc) !== permisos(guardado)) entrarCon(user, acc);
+}
 async function resolverAcceso(user) {
   view().innerHTML = '<div class="boot"><span class="spinner" aria-hidden="true"></span><p>Revisando tu acceso…</p></div>';
   const backend = getBackend();
@@ -157,7 +169,7 @@ async function resolverAcceso(user) {
   }
   if (acc.activo === false) { pantallaSinAcceso(user, true); return; }
   lsSet(key, acc);
-  entrar({ email: user.email, nombre: acc.nombre || user.nombre, admin: !!acc.admin, vende: !!acc.vende, cocina: !!acc.cocina, miembroId: acc.miembroId || null });
+  entrarCon(user, acc);
 }
 
 function entrar(me) {
@@ -166,17 +178,19 @@ function entrar(me) {
   route();
 }
 
+// Solo en la vista previa: S.rolesDemo son personas inventadas (js/main-demo.js).
 export function cambiarRol(k) {
-  if (!PRESETS[k]) return;
+  const rol = S.rolesDemo?.[k];
+  if (!rol) return;
   S.rolDemo = k;
   lsSet('lm-demo-rol', k);
   closeAllSheets({ history: false });
-  S.me = { ...PRESETS[k].me };
+  S.me = { ...rol.me };
   guiaVista = false;
   startSync();
   if (location.hash.slice(1) !== tabsDe(S.me)[0][0]) location.hash = tabsDe(S.me)[0][0];
   route();
-  toast(`Ahora ves la app como ${PRESETS[k].etiqueta}.`);
+  toast(`Ahora ves la app como ${rol.etiqueta}.`);
 }
 export function cerrarSesion() { stopSync(); S.me = null; getBackend().signOut(); }
 
@@ -188,6 +202,7 @@ export function startApp(backend, { demoMe = null } = {}) {
   subscribe(() => {
     pintarSync();
     if (!S.me) return;
+    ponerAlDia();
     if (esperando && listo()) { route(); return; }
     montada?.v.update?.();
   });
@@ -198,6 +213,6 @@ export function startApp(backend, { demoMe = null } = {}) {
   backend.onAuth(user => {
     if (demoMe) { entrar({ ...demoMe }); return; }
     if (!user) { pantallaLogin(); return; }
-    resolverAcceso(user);
+    abrirConGuardado(user);
   });
 }

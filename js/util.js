@@ -149,4 +149,5 @@ export function debounce(fn, ms = 200) {
 }
 export const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export const lsGet = (k, d = null) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+export const lsDel = k => { try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ } };
 export const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };

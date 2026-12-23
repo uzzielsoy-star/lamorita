@@ -7,7 +7,7 @@ const COLOR = { toca: '#C0392B', pronto: '#B7791F', aldia: '#2F855A', perdida: '
 const leyenda = () => `<div class="mapa-ley">${['toca', 'pronto', 'aldia', 'perdida'].map(k => `<span><i style="background:${COLOR[k]}"></i>${esc(estadoInfo(k).label)}</span>`).join('')}</div>`;
 const fichaHtml = x => `<div class="mapa-ficha">
   <b>${esc(x.c.nombre)}</b>
-  <small>${esc(estadoInfo(x.estado).label)}${x.s?.ultimo ? `, última visita ${esc(hace(x.s.ultimo.fecha))} (${money(x.s.ultimo.total)})` : ''}${S.miUbicacion ? `, a ${fmtDist(distancia(S.miUbicacion, x.c))}` : ''}</small>
+  <small>${esc(estadoInfo(x.estado).label)}${x.s?.ultimo ? `, última visita ${esc(hace(x.s.ultimo.fecha))}${x.s.ultimo.ajeno ? '' : ` (${money(x.s.ultimo.total)})`}` : ''}${S.miUbicacion ? `, a ${fmtDist(distancia(S.miUbicacion, x.c))}` : ''}</small>
   <span class="mapa-btns"><button class="btn primary sm" data-mapa="vender" data-id="${esc(x.c.id)}">Vender</button><button class="btn soft sm" data-mapa="ver" data-id="${esc(x.c.id)}">Ver cliente</button></span>
 </div>`;
 

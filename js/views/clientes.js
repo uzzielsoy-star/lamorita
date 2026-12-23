@@ -110,7 +110,7 @@ function tarjeta(x) {
       <span><b>${esc(c.nombre)}</b>${c.direccion ? `<small>${esc(c.direccion)}</small>` : ''}</span>${pill(e.tono, e.label)}
     </button>
     <p class="rs-info">${info}</p>
-    ${s?.ultimo ? `<p class="rs-ult">${esc(resumenItems(s.ultimo.items, 2))}, ${money(s.ultimo.total)}</p>` : ''}
+    ${s?.ultimo ? `<p class="rs-ult">${esc(resumenItems(s.ultimo.items, 2))}${s.ultimo.ajeno ? '. La surtió alguien más del equipo' : `, ${money(s.ultimo.total)}`}</p>` : ''}
     ${consig.length ? `<p class="rs-badge info">${ic('store')} En consignación: ${money(consigTot)}, desde ${esc(fmtFecha(consig[0].fecha))}</p>` : ''}
     ${cred.length ? `<p class="rs-badge warn">${ic('coins')} Crédito sin cobrar: ${money(cred.reduce((a, p) => a + p.total, 0))}</p>` : ''}
     <div class="rs-acts">
@@ -187,7 +187,7 @@ function avisoTexto(x) {
 function htmlRuta(lista) {
   const omit = new Set(lsGet(`lm-ruta-omit-${todayIso()}`, []));
   const hoy = todayIso();
-  const visitadas = [...new Map(todosPedidos().filter(p => p.fecha.slice(0, 10) === hoy && p.estatus !== 'CANCELADO').map(p => [p.clienteId, p])).values()];
+  const visitadas = [...new Map(todosPedidos().filter(p => p.fecha.slice(0, 10) === hoy && p.estatus !== 'CANCELADO' && !cliMap().get(p.clienteId)?.generico).map(p => [p.clienteId, p])).values()];
   const vis = new Set(visitadas.map(p => p.clienteId));
   const cand = lista.filter(x => (x.estado === 'toca' || (rutaIncl === 'pronto' && x.estado === 'pronto')) && !vis.has(x.c.id));
   const conGeo = cand.filter(x => tieneGeo(x.c) && !omit.has(x.c.id));
@@ -278,6 +278,7 @@ export function abrirCliente(id) {
         <div><dt>Ubicación</dt><dd>${tieneGeo(c) ? `Guardada${S.miUbicacion ? `, a ${fmtDist(distancia(S.miUbicacion, c))} de ti` : ''}` : 'Sin guardar'}</dd></div>
         ${c.notas ? `<div><dt>Notas</dt><dd>${esc(c.notas)}</dd></div>` : ''}
       </dl>
+      ${st?.ultimo?.ajeno ? `<p class="det-linea">${ic('store')} La última vez (${esc(fmtFecha(st.ultimo.fecha))}) la surtió alguien más del equipo: ${esc(resumenItems(st.ultimo.items, 3))}.</p>` : ''}
       ${abiertos.length ? `<h3 class="sec-t">Por cobrar</h3><ul class="list">${abiertos.map(filaPedido).join('')}</ul>` : ''}
       <h3 class="sec-t">Compras</h3>
       ${peds.length ? `<ul class="list">${peds.slice(0, 25).map(filaPedido).join('')}</ul>${peds.length > 25 ? `<p class="muted small">Y ${peds.length - 25} más en años anteriores.</p>` : ''}` : '<p class="muted">Todavía no le has vendido.</p>'}`;
@@ -316,7 +317,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
       ${field('WhatsApp', `<input name="whatsapp" type="tel" inputmode="tel" value="${esc(c.whatsapp || '')}" placeholder="10 dígitos">`)}
       ${field('Dirección o referencia', `<input name="direccion" value="${esc(c.direccion || '')}" placeholder="Calle, colonia o enfrente de…">`)}
       <div class="field"><span class="field-label">Ubicación</span>
-        <div class="geo-row"><input name="coords" value="${geo ? `${geo.lat}, ${geo.lng}` : ''}" placeholder="21.1106, -101.5930" inputmode="decimal">
+        <div class="geo-row"><input name="coords" value="${geo ? `${geo.lat}, ${geo.lng}` : ''}" placeholder="21.1250, -101.6860" inputmode="decimal">
         <button type="button" class="btn soft" data-act="aqui">${ic('locate')} Usar mi ubicación</button></div>
         <span class="field-hint" id="geo-msg">Úsala estando en la tienda: así se elige sola al vender y aparece en el mapa.</span></div>
       ${field('Correo', `<input name="correo" type="email" value="${esc(c.correo || '')}">`)}
@@ -344,7 +345,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
       if (!nombre) { toast('Escribe el nombre del cliente.', { tono: 'bad' }); form.nombre.focus(); return; }
       const coordsTxt = form.coords.value.trim();
       const g = coordsTxt ? parseCoords(coordsTxt) : null;
-      if (coordsTxt && !g) { toast('La ubicación debe verse así: 21.1106, -101.5930', { tono: 'bad' }); return; }
+      if (coordsTxt && !g) { toast('La ubicación debe verse así: 21.1250, -101.6860', { tono: 'bad' }); return; }
       const data = {
         ...c, nombre,
         tipoPrecio: form.querySelector('[data-seg="tipoPrecio"] [aria-checked="true"]')?.dataset.val || 'MAYOREO',
@@ -353,7 +354,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
         generico: form.generico ? form.generico.checked : !!c.generico,
         activo: form.activo ? form.activo.checked : true,
       };
-      if (nuevo) data.registrado = new Date().toISOString().slice(0, 10);
+      if (nuevo) data.registrado = todayIso();
       const id = guardarCliente(data);
       s.close();
       toast(nuevo ? `Cliente agregado: ${nombre}` : 'Cliente guardado.');

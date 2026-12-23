@@ -2,19 +2,30 @@
 import { LOGO } from '../logo.js';
 import {
   S, ESTATUS, PAGOS, TIPOS, prodMap, cliMap, vendedores, guardarPedido, nombreCliente, nombreMiembro, todosPedidos,
-  textoNota, totalesItems, subscribe, marcarEntregado, marcarCobrado, borrarPedido, liquidar, statsClientes, semanaPagadaDe, reparto,
+  textoNota, totalesItems, subscribe, marcarEntregado, marcarCobrado, borrarPedido, liquidar, statsClientes, semanaPagadaDe, caeEnPagada, abierta, reparto,
 } from '../store.js';
 import { celebrar } from '../animaciones.js';
 import { openSheet, onAct, toast, confirmar, seg, bindSeg, pill, empty, field } from '../ui.js';
 import {
-  money, esc, nowIso, ubicacionActual, distancia, fmtDist, tieneGeo, waLink, lsGet, lsSet, fmtFecha, folio, hace, diasDesde, round2, semanaActual, semanaDe,
+  money, esc, nowIso, ubicacionActual, distancia, fmtDist, tieneGeo, waLink, lsGet, lsSet, lsDel, fmtFecha, folio, hace, diasDesde, round2, semanaActual, semanaDe,
 } from '../util.js';
 import { ic } from '../icons.js';
 import { elegirCliente } from './clientes.js';
 import { imprimirVenta } from './impresora.js';
 
 const sabor = p => (p?.sabor === 'nuez' ? 'nuez' : p?.sabor === 'canela' ? 'canela' : 'otro');
-export const puedeEditar = p => !p.archivado && (S.me.admin || (S.me.vende && p.vendedorId === S.me.miembroId && !semanaPagadaDe(p)));
+// Una venta de un año cerrado solo se puede tocar si le falta algo: entregarla, liquidarla o cobrarla.
+const cerrada = p => !!p.archivado && !abierta(p);
+export const puedeEditar = p => !cerrada(p) && (S.me.admin || (S.me.vende && p.vendedorId === S.me.miembroId && !semanaPagadaDe(p)));
+
+// Lo que se va capturando se guarda en el teléfono: si se cierra la hoja o la app, la venta no se pierde.
+const claveBorrador = id => `lm-borrador-${S.me?.email || ''}-${id || 'nueva'}`;
+function leerBorrador(id) {
+  const b = lsGet(claveBorrador(id));
+  if (b && Date.now() - b.ts < 24 * 36e5) return b;
+  if (b) lsDel(claveBorrador(id));
+  return null;
+}
 
 function vendedorPorDefecto() {
   if (S.me.vende && S.me.miembroId) return S.me.miembroId;
@@ -24,44 +35,114 @@ function vendedorPorDefecto() {
 }
 
 // ---------------------------------------------------------------- formulario
-export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
+export function abrirFormPedido({ pedido = null, clienteId = null, seguir = false } = {}) {
   const pm = prodMap();
   const editando = !!pedido;
-  const cli0 = cliMap().get(pedido?.clienteId || clienteId);
-  const st = {
-    clienteId: cli0?.id || null,
-    tipo: pedido?.items?.[0]?.tipo || cli0?.tipoPrecio || 'MENUDEO',
-    estatus: pedido?.estatus || 'VENDIDO',
-    pago: pedido?.pago || 'EFECTIVO',
-    vendedorId: pedido?.vendedorId || vendedorPorDefecto(),
-    fecha: pedido?.fecha || nowIso(),
-    entrega: pedido?.entrega || '',
-    comentario: pedido?.comentario || '',
-    lineas: [],
-    gps: null,
-    gpsMsg: '',
-  };
+  const claveB = claveBorrador(pedido?.id);
   const precioDe = (prod, tipo) => +(prod?.precios?.[tipo] ?? prod?.precios?.MENUDEO ?? 0);
-  // líneas: las del pedido (aunque se repita un producto) + una por cada producto activo que falte
-  (pedido?.items || []).forEach(it => st.lineas.push({ ...it }));
-  S.productos.filter(p => p.activo !== false && !st.lineas.some(l => l.productoId === p.id)).forEach(p => st.lineas.push({
-    productoId: p.id, cant: 0, tipo: st.tipo, precio: precioDe(p, st.tipo), precioLista: precioDe(p, st.tipo), costo: +p.costo || 0,
-  }));
   const orden = id => pm.get(id)?.orden ?? 999;
-  st.lineas.sort((a, b) => orden(a.productoId) - orden(b.productoId));
+  const inicial = () => {
+    const cli0 = cliMap().get(pedido?.clienteId || clienteId);
+    const x = {
+      clienteId: cli0?.id || null,
+      clienteObj: null,
+      tipo: pedido?.items?.[0]?.tipo || cli0?.tipoPrecio || 'MENUDEO',
+      estatus: pedido?.estatus || 'VENDIDO',
+      pago: pedido?.pago || 'EFECTIVO',
+      vendedorId: pedido?.vendedorId || vendedorPorDefecto(),
+      fecha: pedido?.fecha || nowIso(),
+      fechaTocada: false,
+      entrega: pedido?.entrega || '',
+      comentario: pedido?.comentario || '',
+      lineas: [],
+    };
+    // líneas: las del pedido (aunque se repita un producto) + una por cada producto activo que falte
+    (pedido?.items || []).forEach(it => x.lineas.push({ ...it }));
+    S.productos.filter(p => p.activo !== false && !x.lineas.some(l => l.productoId === p.id)).forEach(p => x.lineas.push({
+      productoId: p.id, cant: 0, tipo: x.tipo, precio: precioDe(p, x.tipo), precioLista: precioDe(p, x.tipo), costo: +p.costo || 0,
+    }));
+    x.lineas.sort((a, b) => orden(a.productoId) - orden(b.productoId));
+    return x;
+  };
+  const st = { ...inicial(), gps: null, gpsMsg: '', tocada: false };
+  let guardada = false;
+  const hayAlgo = () => st.lineas.some(l => +l.cant > 0) || !!st.comentario;
 
+  // ---------- borrador
+  let pendiente = null; // borrador que se ofrece recuperar
+  let recuperada = false;
+  function recuperar(b) {
+    const x = inicial();
+    Object.assign(st, x, {
+      clienteId: cliMap().has(b.clienteId) ? b.clienteId : x.clienteId, tipo: b.tipo || x.tipo, estatus: b.estatus || x.estatus, pago: b.pago || x.pago,
+      vendedorId: (S.me.admin && b.vendedorId) || x.vendedorId, entrega: b.entrega || '', comentario: b.comentario || '',
+      ...(b.fecha ? { fecha: b.fecha, fechaTocada: true } : {}), tocada: true,
+    });
+    st.lineas.forEach((l, k) => {
+      const g = b.lineas?.[k]?.productoId === l.productoId ? b.lineas[k] : b.lineas?.find(y => y.productoId === l.productoId);
+      const p = pm.get(l.productoId);
+      if (p && !editando) { l.tipo = st.tipo; l.precioLista = precioDe(p, st.tipo); l.precio = l.precioLista; }
+      if (g) Object.assign(l, { cant: +g.cant || 0, precio: +g.precio, manual: !!g.manual, tipo: g.tipo || l.tipo });
+    });
+    recuperada = true;
+    pendiente = null;
+  }
+  const b0 = leerBorrador(pedido?.id);
+  if (b0) {
+    // En una venta nueva se recupera sola; si vas a venderle a otra tienda o estás editando, primero se pregunta.
+    if (!seguir && (editando || (clienteId && b0.clienteId && b0.clienteId !== clienteId))) pendiente = b0;
+    else recuperar(b0);
+  }
+  // Se llama con cada cambio que hace la persona.
+  function anotar() {
+    if (guardada) return;
+    leerCampos();
+    st.tocada = true;
+    if (!editando && !hayAlgo()) { lsDel(claveB); return; }
+    lsSet(claveB, {
+      ts: Date.now(), clienteId: st.clienteId, tipo: st.tipo, estatus: st.estatus, pago: st.pago, vendedorId: st.vendedorId,
+      fecha: st.fechaTocada ? st.fecha : '', entrega: st.entrega, comentario: st.comentario,
+      lineas: st.lineas.map(l => ({ productoId: l.productoId, cant: +l.cant || 0, precio: l.precio, manual: !!l.manual, tipo: l.tipo })),
+    });
+  }
+
+  document.querySelector('.toast')?.remove(); // el aviso anterior taparía el botón de cerrar
   const s = openSheet({
     title: editando ? `Editar venta ${folio(pedido.id)}` : 'Nueva venta',
     cls: 'tall form-venta',
     body: `<div class="fv"></div>`,
     foot: `<button class="btn primary block big" data-act="guardar"><span>${editando ? 'Guardar cambios' : 'Guardar venta'}</span><b class="fv-tot"></b></button>`,
+    onClose: () => {
+      if (guardada || !st.tocada) return;
+      if (editando) toast('No guardaste los cambios de esa venta.', { ms: 6000, accion: 'Seguir', onAccion: () => abrirFormPedido({ pedido, seguir: true }) });
+      else if (hayAlgo()) toast('Guardé lo que llevabas de la venta.', { ms: 6000, accion: 'Seguir', onAccion: () => abrirFormPedido() });
+    },
   });
   const root = s.body.querySelector('.fv');
+  const clienteActual = () => cliMap().get(st.clienteId) || st.clienteObj;
 
+  // ---------- pantalla. Se dibuja completa una sola vez; después cada cambio toca solo su parte, para no cerrar el
+  // teclado ni perder lo que se está escribiendo (por ejemplo, cuando llega la ubicación).
+  const htmlAviso = () => {
+    if (recuperada) return `<div class="fv-aviso">${ic('refresh')}<span>Sigue donde te quedaste.</span><button type="button" class="btn soft sm" data-act="deCero">Empezar de cero</button></div>`;
+    if (!pendiente) return '';
+    const total = totalesItems(pendiente.lineas || []).total, c = cliMap().get(pendiente.clienteId);
+    return `<div class="fv-aviso">${ic('refresh')}<span>${editando ? 'Dejaste cambios sin guardar en esta venta.' : `Dejaste una venta a medias${c ? ` de ${esc(c.nombre)}` : ''}${total ? `, por ${money(total)}` : ''}.`}</span><button type="button" class="btn soft sm" data-act="recuperar">${editando ? 'Recuperarlos' : 'Seguir con esa'}</button></div>`;
+  };
+  function htmlCliente() {
+    const c = clienteActual();
+    const dist = c && st.gps && tieneGeo(c) ? distancia(st.gps, c) : null;
+    const sug = sugerencias();
+    return `<button type="button" class="cli-card${c ? '' : ' vacio'}" data-act="cliente">
+          <span class="cli-ic">${ic(c ? 'store' : 'search')}</span>
+          <span class="cli-txt"><b>${c ? esc(c.nombre) : 'Elige cliente'}</b>
+            <small>${c ? [dist != null ? `A ${fmtDist(dist)}` : '', `precio ${TIPOS[c.tipoPrecio]?.toLowerCase() || 'menudeo'}`].filter(Boolean).join(', ') : esc(st.gpsMsg || 'Toca para buscar')}</small></span>
+          ${ic('next', 'chev')}
+        </button>
+        ${sug.length ? `<div class="chips sug">${sug.map(x => `<button type="button" class="chip${x.c.id === st.clienteId ? ' on' : ''}" data-act="pick" data-id="${esc(x.c.id)}">${esc(x.c.nombre)}${x.d != null ? ` <small>${fmtDist(x.d)}</small>` : ''}</button>`).join('')}</div>` : ''}`;
+  }
   function render() {
     const me = S.me;
-    const c = cliMap().get(st.clienteId) || st.clienteObj;
-    const dist = c && st.gps && tieneGeo(c) ? distancia(st.gps, c) : null;
     const lineas = st.lineas.map((l, k) => {
       const p = pm.get(l.productoId);
       const imp = l.cant * l.precio;
@@ -77,17 +158,9 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
       </div>`;
     }).join('');
     const vs = vendedores();
-    const sug = sugerencias();
     root.innerHTML = `
-      <section class="fv-sec">
-        <button type="button" class="cli-card${c ? '' : ' vacio'}" data-act="cliente">
-          <span class="cli-ic">${ic(c ? 'store' : 'search')}</span>
-          <span class="cli-txt"><b>${c ? esc(c.nombre) : 'Elige cliente'}</b>
-            <small>${c ? [dist != null ? `A ${fmtDist(dist)}` : '', `precio ${TIPOS[c.tipoPrecio]?.toLowerCase() || 'menudeo'}`].filter(Boolean).join(', ') : esc(st.gpsMsg || 'Toca para buscar')}</small></span>
-          ${ic('next', 'chev')}
-        </button>
-        ${sug.length ? `<div class="chips sug">${sug.map(x => `<button type="button" class="chip${x.c.id === st.clienteId ? ' on' : ''}" data-act="pick" data-id="${esc(x.c.id)}">${esc(x.c.nombre)}${x.d != null ? ` <small>${fmtDist(x.d)}</small>` : ''}</button>`).join('')}</div>` : ''}
-      </section>
+      <div class="fv-avisos">${htmlAviso()}</div>
+      <section class="fv-sec fv-cli">${htmlCliente()}</section>
       <section class="fv-sec">
         <div class="fv-row"><span class="fv-label">Precio</span>${seg('tipo', Object.entries(TIPOS), st.tipo)}</div>
       </section>
@@ -123,6 +196,8 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
     return lista;
   }
 
+  const pintarCliente = () => { root.querySelector('.fv-cli').innerHTML = htmlCliente(); };
+  const pintarAviso = () => { root.querySelector('.fv-avisos').innerHTML = htmlAviso(); };
   function pintarTotal() {
     const { total } = totalesItems(st.lineas);
     const n = st.lineas.reduce((a, l) => a + (+l.cant || 0), 0);
@@ -141,17 +216,26 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
     if (document.activeElement !== inp) inp.value = l.cant || '';
     pintarTotal();
   }
-  function ponerCliente(id, obj = null) {
+  function ponerCliente(id, obj = null, { sola = false } = {}) {
     const c = cliMap().get(id) || obj;
     if (!c) return;
     st.clienteId = id;
     st.clienteObj = c;
     if (c.tipoPrecio && c.tipoPrecio !== st.tipo) cambiarTipo(c.tipoPrecio);
-    render();
+    pintarCliente();
+    if (!sola || st.tocada) anotar();
   }
   function cambiarTipo(t) {
     st.tipo = t;
-    st.lineas.forEach(l => { const p = pm.get(l.productoId); if (p) { l.tipo = t; l.precio = precioDe(p, t); l.precioLista = l.precio; } });
+    root.querySelectorAll('[data-seg="tipo"] [data-val]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.val === t)));
+    st.lineas.forEach((l, k) => {
+      const p = pm.get(l.productoId);
+      if (!p) return;
+      l.tipo = t;
+      l.precioLista = precioDe(p, t);
+      if (!l.manual) l.precio = l.precioLista; // un precio puesto a mano se respeta
+      pintarLinea(k);
+    });
   }
   function leerCampos() {
     st.comentario = root.querySelector('[name=comentario]')?.value.trim() || '';
@@ -163,23 +247,28 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
   }
 
   bindSeg(root, (name, val) => {
-    leerCampos();
-    if (name === 'tipo') { cambiarTipo(val); render(); }
+    if (name === 'tipo') cambiarTipo(val);
     if (name === 'estatus') { st.estatus = val; root.querySelector('.entrega').hidden = val !== 'POR ENTREGAR'; }
     if (name === 'pago') st.pago = val;
+    anotar();
   });
   root.addEventListener('input', e => {
     const k = e.target.dataset.k;
-    if (k == null || e.target.tagName !== 'INPUT') return;
-    st.lineas[k].cant = Math.max(0, Math.floor(+e.target.value || 0));
-    pintarLinea(+k);
+    if (k != null && e.target.tagName === 'INPUT') {
+      st.lineas[k].cant = Math.max(0, Math.floor(+e.target.value || 0));
+      pintarLinea(+k);
+    }
+    if (e.target.name === 'fecha') st.fechaTocada = true;
+    if (e.target.name || k != null) anotar();
   });
   onAct(s.el, {
-    mas: d => { st.lineas[d.k].cant = (+st.lineas[d.k].cant || 0) + 1; pintarLinea(+d.k); },
-    menos: d => { st.lineas[d.k].cant = Math.max(0, (+st.lineas[d.k].cant || 0) - 1); pintarLinea(+d.k); },
+    mas: d => { st.lineas[d.k].cant = (+st.lineas[d.k].cant || 0) + 1; pintarLinea(+d.k); anotar(); },
+    menos: d => { st.lineas[d.k].cant = Math.max(0, (+st.lineas[d.k].cant || 0) - 1); pintarLinea(+d.k); anotar(); },
     precio: d => editarPrecio(+d.k),
-    pick: d => { leerCampos(); ponerCliente(d.id); },
-    cliente: () => { leerCampos(); elegirCliente({ ubicacion: st.gps, onPick: (id, obj) => ponerCliente(id, obj) }); },
+    pick: d => ponerCliente(d.id),
+    cliente: () => elegirCliente({ ubicacion: st.gps, onPick: (id, obj) => ponerCliente(id, obj) }),
+    recuperar: () => { recuperar(pendiente); render(); },
+    deCero: () => { lsDel(claveB); recuperada = false; Object.assign(st, inicial(), { tocada: false }); render(); elegirCercana(); },
     guardar: () => guardar(),
   });
 
@@ -194,12 +283,17 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
     });
     const inp = e.el.querySelector('input');
     setTimeout(() => { inp.focus(); inp.select(); }, 80);
-    const ok = () => { const v = +inp.value; if (v >= 0) { l.precio = round2(v); pintarLinea(k); } e.close(); };
+    const ok = () => {
+      const v = +inp.value;
+      if (v >= 0) { l.precio = round2(v); l.manual = l.precio !== precioDe(p, l.tipo || st.tipo); pintarLinea(k); anotar(); }
+      e.close();
+    };
     e.el.querySelector('[data-ok]').onclick = ok;
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') ok(); });
   }
 
   function guardar() {
+    if (guardada) return;
     leerCampos();
     if (!st.clienteId) { toast('Elige el cliente de la venta.', { tono: 'bad' }); root.querySelector('.cli-card')?.focus(); return; }
     const items = st.lineas.filter(l => l.cant > 0).map(l => ({ productoId: l.productoId, tipo: l.tipo || st.tipo, cant: +l.cant, precio: +l.precio, precioLista: +(l.precioLista ?? l.precio), costo: +l.costo || 0, ...(l.nota ? { nota: l.nota } : {}) }));
@@ -219,38 +313,42 @@ export function abrirFormPedido({ pedido = null, clienteId = null } = {}) {
     const deQuien = rr => (S.me.admin ? rr.venta : rr.personas[S.me.miembroId]?.venta || 0);
     const antes = cuentaHoy ? deQuien(reparto(hw.anio, hw.sem)) : 0, meta = cuentaHoy ? deQuien(reparto(hw.anio, hw.sem - 1)) : 0;
     const id = guardarPedido(data);
+    guardada = true;
+    lsDel(claveB);
     const guardado = { ...data, id, ...totalesItems(items) };
     s.close();
-    const c = cliMap().get(st.clienteId) || st.clienteObj;
+    const c = clienteActual();
     const supera = cuentaHoy && meta > 0 && antes < meta && antes + guardado.total >= meta;
+    const ajuste = caeEnPagada(guardado) ? (S.me.admin ? 'Esa semana ya se había pagado: la diferencia sale en Panel, Sueldos por pagar.' : 'Esa semana ya se había pagado: lo que te toca sale como ajuste en Mi semana.') : '';
     celebrar(supera ? '¡Ya alcanzaste la semana pasada!' : `${editando ? 'Cambios guardados' : 'Venta guardada'}: ${money(guardado.total)}`, {
-      quien: supera ? 'nieta' : 'abuela', expr: editando ? 'consejo' : 'sonrisa', fiesta: supera, ms: 6000,
-      sub: supera ? `Venta de ${money(guardado.total)} guardada.` : editando ? '' : '¡Anotado, mijo!',
+      quien: supera ? 'nieta' : 'abuela', expr: editando || ajuste ? 'consejo' : 'sonrisa', fiesta: supera, ms: ajuste ? 9000 : 6000,
+      sub: supera ? `Venta de ${money(guardado.total)} guardada.` : ajuste || (editando ? '' : '¡Anotado, mijo!'),
       accion: 'Enviar nota', href: waLink(c?.whatsapp, textoNota(guardado)),
     });
   }
 
-  render();
   // Tienda más cercana con el GPS (solo en ventas nuevas)
+  function elegirCercana() {
+    if (st.clienteId || !st.gps) return false;
+    const cerca = S.clientes.filter(c => c.activo !== false && !c.generico && tieneGeo(c)).map(c => ({ c, d: distancia(st.gps, c) })).sort((a, b) => a.d - b.d)[0];
+    if (!cerca || cerca.d > 150) return false;
+    ponerCliente(cerca.c.id, null, { sola: true });
+    toast(`Elegí ${cerca.c.nombre}, a ${fmtDist(cerca.d)}.`, { ms: 2500 });
+    return true;
+  }
+  if (!editando) st.gpsMsg = 'Buscando la tienda más cercana…';
+  render();
   if (!editando) {
-    st.gpsMsg = 'Buscando la tienda más cercana…';
-    render();
     ubicacionActual().then(pos => {
       if (!s.el.isConnected) return;
       st.gps = pos;
       S.miUbicacion = pos;
       st.gpsMsg = 'Toca para buscar';
-      if (!st.clienteId) {
-        const cerca = S.clientes.filter(c => c.activo !== false && !c.generico && tieneGeo(c)).map(c => ({ c, d: distancia(pos, c) })).sort((a, b) => a.d - b.d)[0];
-        if (cerca && cerca.d <= 150) { leerCampos(); ponerCliente(cerca.c.id); toast(`Elegí ${cerca.c.nombre}, a ${fmtDist(cerca.d)}.`, { ms: 2500 }); return; }
-      }
-      leerCampos();
-      render();
+      if (!elegirCercana()) pintarCliente();
     }).catch(err => {
       if (!s.el.isConnected) return;
       st.gpsMsg = S.mode === 'demo' ? 'En la vista previa no hay GPS. Toca para buscar.' : `${err.message} Toca para buscar.`;
-      leerCampos();
-      render();
+      pintarCliente();
     });
   }
 }
@@ -300,21 +398,23 @@ export function abrirPedido(id) {
       extra.push(`<p class="det-linea">${ic('receipt')} Consignación del ${esc(fmtFecha(k.dejadoEl))}: dejaste ${dej}, quedaron ${qued}${mer ? ` (${mer} de merma, ${money(k.mermaCosto || 0)} de costo)` : ''}. Liquidada el ${esc(fmtFecha(k.liquidadoEl))}.</p>`);
     }
     if (p.pedidoEl) extra.push(`<p class="det-linea muted">Pedido el ${esc(fmtFecha(p.pedidoEl))}, entregado el ${esc(fmtFecha(p.fecha))}.</p>`);
-    if (p.archivado) extra.push('<p class="det-linea muted">Año cerrado: esta venta es de solo lectura.</p>');
-    else if (semanaPagadaDe(p)) extra.push(me.admin ? `<p class="det-linea">${ic('alert')} Los sueldos de esta semana ya se pagaron: si cambias esta venta, cambia lo que le tocaba a cada quien.</p>`
+    if (cerrada(p)) extra.push('<p class="det-linea muted">Año cerrado: esta venta es de solo lectura.</p>');
+    else if (p.archivado) extra.push(`<p class="det-linea">${ic('alert')} Es de un año cerrado, pero sigue pendiente: aquí la puedes terminar.</p>`);
+    else if (semanaPagadaDe(p)) extra.push(me.admin ? `<p class="det-linea">${ic('alert')} Los sueldos de esta semana ya se pagaron: si cambias esta venta, la diferencia sale como ajuste en Sueldos por pagar.</p>`
       : '<p class="det-linea muted">Los sueldos de esta semana ya se pagaron. Si hay que corregir esta venta, pídeselo a quien administra.</p>');
+    else if (caeEnPagada(p)) extra.push(`<p class="det-linea">${ic('coins')} Se anotó después de pagar los sueldos de esa semana: lo que toca sale como ajuste.</p>`);
     s.body.innerHTML = `${notaHtml(p, { costo: me.admin })}<div class="det-extra">${extra.join('')}</div>`;
 
     const prim = [];
     if (edit && p.estatus === 'CONSIGNACIÓN') prim.push(`<button class="btn primary block" data-act="liquidar">${ic('coins')} Liquidar consignación</button>`);
     if (edit && p.estatus === 'POR ENTREGAR') prim.push(`<button class="btn primary block" data-act="entregar">${ic('check')} Marcar entregado y vendido</button>`);
-    const propia = !p.archivado && (me.admin || (me.vende && p.vendedorId === me.miembroId));
+    const propia = !cerrada(p) && (me.admin || (me.vende && p.vendedorId === me.miembroId));
     if (propia && p.estatus === 'VENDIDO' && p.pago === 'CRÉDITO' && !p.cobrado) prim.push(`<button class="btn primary block" data-act="cobrar">${ic('coins')} Marcar cobrado</button>`);
     const sec = [
       `<a class="btn soft" href="${esc(waLink(c?.whatsapp, textoNota(p)))}" target="_blank" rel="noopener">${ic('chat')} WhatsApp</a>`,
       edit ? `<button class="btn soft" data-act="editar">${ic('edit')} Editar</button>` : '',
       `<button class="btn soft" data-act="imprimir">${ic('print')} Imprimir</button>`,
-      me.admin && !p.archivado ? `<button class="btn soft danger-t" data-act="borrar" aria-label="Borrar venta">${ic('trash')}</button>` : '',
+      me.admin && !cerrada(p) ? `<button class="btn soft danger-t" data-act="borrar" aria-label="Borrar venta">${ic('trash')}</button>` : '',
     ].filter(Boolean).join('');
     s.setFoot(`${prim.join('')}<div class="foot-row">${sec}</div>`);
   }

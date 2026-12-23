@@ -71,7 +71,7 @@ function pantallas(me, w) {
       num: vend.length > 1 ? money(vend[0].venta) : esc(est[0]), lbl: vend.length > 1 ? `vendió ${plural(vend[0].pedidos, 'venta', 'ventas')}${est ? `. La más pedida: ${esc(est[0])}` : ''}` : `${fmtNum(est[1])} vendidas`,
     });
     const cobrar = todosPedidos().filter(porCobrar).reduce((a, p) => a + (+p.total || 0), 0);
-    const pagar = Object.values(porPagar()).reduce((a, x) => a + x.monto, 0);
+    const pagar = Object.values(porPagar()).reduce((a, x) => a + Math.max(0, x.monto), 0);
     if (cobrar > 0 || pagar > 0) add({
       fondo: 'crema', quien: 'abuela', pose: 'ay', expr: 'sorpresa', dice: '¡Ay, mijo! No se te olvide lo pendiente.',
       num: money(cobrar), lbl: 'por cobrar en consignaciones y créditos', extra: pagar > 0 ? `y ${money(pagar)} de sueldos por pagar` : '',
@@ -117,7 +117,7 @@ function pantallas(me, w) {
     else add({ fondo: 'crema', quien: 'abuela', pose: 'cabeza', expr: 'consejo', dice: 'Esta semana no anotaste horneadas, mija. Anótalas en Cocina para que cuadren los ingredientes.', num: '0 tandas', lbl: 'registradas' });
     const est = estrella(ps);
     add({ fondo: 'morado', quien: 'nieta', dice: 'Y así se fueron tus galletas:', num: kg(r.kilos * 1000), lbl: `vendidos en ${plural(r.pedidos, 'venta', 'ventas')}${est ? `. La más pedida: ${esc(est[0])}` : ''}` });
-    add({ fondo: 'crema', quien: 'abuela', pose: 'abrazo', expr: 'sonrisa', dice: 'Esto te toca por tu cocina. ¡Gracias, mija!', num: money(r.cocina), lbl: `${pct(1 - S.config.pctVendedores)} de los sueldos de la semana` });
+    add({ fondo: 'crema', quien: 'abuela', pose: 'abrazo', expr: 'sonrisa', dice: 'Esto te toca por tu cocina. ¡Gracias, mija!', num: money(r.cocina), lbl: `${pct(1 - r.cfg.pctVendedores)} de los sueldos de la semana` });
     const plan = planSemana(7).map(f => ({ ...f, r: recetaMap().get(f.recetaId) })).filter(f => f.r && f.gramos > 0);
     if (plan.length) add({
       fondo: 'morado', quien: 'abuela', pose: 'plato', expr: 'platicando', dice: 'Para estos días ve preparando:',

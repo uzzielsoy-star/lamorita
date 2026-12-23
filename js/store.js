@@ -18,7 +18,7 @@ export const DEFAULT_CONFIG = {
 export const S = {
   mode: 'demo', me: null, config: { ...DEFAULT_CONFIG },
   equipo: [], productos: [], clientes: [], pedidos: [], compras: [], insumos: [], pagos: [], produccion: [], recetas: [],
-  archivo: {}, pend: {}, loaded: new Set(), errores: [], miUbicacion: null, v: 0,
+  archivo: {}, pend: {}, fresco: {}, loaded: new Set(), errores: [], miUbicacion: null, v: 0,
 };
 
 let backend = null;
@@ -44,14 +44,17 @@ const fallo = accion => e => { console.error(accion, e); errorHandler(accion, e)
 
 // ---------------------------------------------------------------- sincronización
 let unsubs = [];
+let alDia = false;
 export function stopSync() { unsubs.forEach(u => { try { u(); } catch { /* ya cerrado */ } }); unsubs = []; }
 export function startSync() {
   stopSync();
   const me = S.me;
-  Object.assign(S, { equipo: [], productos: [], clientes: [], pedidos: [], compras: [], insumos: [], pagos: [], produccion: [], recetas: [], archivo: {}, pend: {}, loaded: new Set() });
+  Object.assign(S, { equipo: [], productos: [], clientes: [], pedidos: [], compras: [], insumos: [], pagos: [], produccion: [], recetas: [], archivo: {}, pend: {}, fresco: {}, loaded: new Set() });
+  alDia = false;
   const L = (col, opts, set) => unsubs.push(backend.listen(col, opts, (docs, meta) => {
     set(docs);
     S.pend[col] = meta?.pending || 0;
+    S.fresco[col] = !meta?.fromCache; // ya vino del servidor, no solo de la copia del teléfono
     S.loaded.add(col);
     changed();
   }, err => { S.loaded.add(col); fallo(`leer ${col}`)(err); changed(); }));
@@ -93,7 +96,8 @@ export const vendedores = () => S.equipo.filter(m => m.vende && m.activo !== fal
 export const todosPedidos = () => memoize('todos', () => {
   const liveIds = new Set(S.pedidos.map(p => p.id));
   const arch = Object.values(S.archivo).flat().filter(p => !liveIds.has(p.id)).map(p => ({ ...p, archivado: true }));
-  return [...S.pedidos, ...arch].filter(p => p.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  // dos ventas del mismo minuto: la que se anotó al último va primero
+  return [...S.pedidos, ...arch].filter(p => p.fecha).sort((a, b) => b.fecha.localeCompare(a.fecha) || String(b.registrado || '').localeCompare(String(a.registrado || '')));
 });
 export const aniosConVentas = () => memoize('anios', () => {
   const s = new Set(todosPedidos().map(p => +p.fecha.slice(0, 4)));
@@ -101,6 +105,10 @@ export const aniosConVentas = () => memoize('anios', () => {
   return [...s].sort((a, b) => b - a);
 });
 export const porCobrar = p => p.estatus === 'CONSIGNACIÓN' || (p.estatus === 'VENDIDO' && p.pago === 'CRÉDITO' && !p.cobrado);
+// Le falta algo (entregarla, liquidarla o cobrarla): nunca se guarda en un año cerrado.
+export const abierta = p => p.estatus === 'POR ENTREGAR' || porCobrar(p);
+// El año en curso y el anterior siempre quedan abiertos: de ahí salen Resurtir, el plan de cocina y los sueldos de todo el equipo.
+export const sePuedeCerrar = anio => +anio < new Date().getFullYear() - 1;
 
 export function totalesItems(items) {
   let total = 0, costoTotal = 0;
@@ -158,39 +166,54 @@ export function condicionEn(m, dia = todayIso()) {
 // A cada vendedor le toca su parte sobre la ganancia de lo que él vendió (40% del 70% = 28%); sumado da tu columna "Vendedores".
 export const pctComisionGeneral = (cfg = S.config) => (+cfg.pctSueldos || 0) * (+cfg.pctVendedores || 0);
 export const pctCocina = (cfg = S.config) => (+cfg.pctSueldos || 0) * (1 - (+cfg.pctVendedores || 0));
-export const pctDeCondicion = c => (c && c.comision != null && c.comision !== '' ? +c.comision : pctComisionGeneral());
-export const pctComisionDe = (m, dia = todayIso()) => pctDeCondicion(condicionEn(m, dia));
+// Los porcentajes de Ajustes también llevan fecha: un cambio cuenta desde la semana en que se hace y no mueve las ya pagadas.
+export function porcentajesEn(dia = todayIso()) {
+  const { pctSueldos, pctVendedores, historialPct } = S.config;
+  let t = null;
+  for (const x of [...(historialPct || [])].sort((a, b) => String(a.desde).localeCompare(String(b.desde)))) if (String(x.desde) <= dia) t = x;
+  return t || { pctSueldos, pctVendedores };
+}
+export function historialCon({ pctSueldos, pctVendedores }) {
+  const c = S.config;
+  if (pctSueldos === c.pctSueldos && pctVendedores === c.pctVendedores) return c.historialPct || null;
+  const antes = c.historialPct?.length ? c.historialPct : [{ desde: '0000-01-01', pctSueldos: c.pctSueldos, pctVendedores: c.pctVendedores }];
+  const { anio, sem } = semanaActual();
+  const desde = toLocalIso(rangoSemana(anio, sem)[0]).slice(0, 10);
+  return [...antes.filter(x => x.desde !== desde), { desde, pctSueldos, pctVendedores }];
+}
+export const pctDeCondicion = (c, cfg = S.config) => (c && c.comision != null && c.comision !== '' ? +c.comision : pctComisionGeneral(cfg));
+export const pctComisionDe = (m, dia = todayIso()) => pctDeCondicion(condicionEn(m, dia), porcentajesEn(dia));
 const finSemana = (anio, sem) => toLocalIso(rangoSemana(anio, sem)[1]).slice(0, 10);
 // Sueldo fijo de un vendedor en una semana: cuenta completa la semana en que empieza, y hasta la semana en que se da de baja.
 export function sueldoFijo(m, anio, sem) {
-  if (!m?.vende) return 0;
-  if (m.activo === false && !m.bajaEl) return 0;
+  if (!m || (m.activo === false && !m.bajaEl)) return 0;
   const [ini] = rangoSemana(anio, sem);
   if (m.bajaEl && toLocalIso(ini).slice(0, 10) > m.bajaEl) return 0;
   const c = condicionEn(m, finSemana(anio, sem));
   return c.esquema === 'sueldo' && +c.sueldoSemanal > 0 ? +c.sueldoSemanal : 0;
 }
 // Reparto de una semana: costo de producto, parte de cocina, comisiones y sueldos fijos; lo que queda es del negocio.
-export function reparto(anio, sem, cfg = S.config) {
+export function reparto(anio, sem) {
   return memoize(`rep${anio}-${sem}`, () => {
     const w = semanas(anio).get(sem);
+    const fin = finSemana(anio, sem);
+    const cfg = porcentajesEn(fin);
     const venta = w?.venta || 0, costo = w?.costo || 0, ganancia = venta - costo;
     const cocina = Math.max(0, ganancia) * pctCocina(cfg);
     const personas = {};
-    const fin = finSemana(anio, sem);
     for (const [id, v] of Object.entries(w?.porVendedor || {})) {
       const pct = pctComisionDe(eqMap().get(id), fin);
       const gan = v.venta - v.costo;
-      personas[id] = { id, venta: v.venta, costo: v.costo, ganancia: gan, pedidos: v.pedidos, pct, comision: Math.max(0, gan) * pct, sueldo: 0 };
+      personas[id] = { id, venta: v.venta, costo: v.costo, ganancia: gan, pedidos: v.pedidos, pct, comision: Math.max(0, gan) * pct, sueldo: 0, cocina: gan * pctCocina(cfg) };
     }
     for (const m of S.equipo) {
       const sf = sueldoFijo(m, anio, sem);
-      if (sf) (personas[m.id] ||= { id: m.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, pct: pctComisionDe(m, fin), comision: 0, sueldo: 0 }).sueldo = sf;
+      if (sf) (personas[m.id] ||= { id: m.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, pct: pctComisionDe(m, fin), comision: 0, sueldo: 0, cocina: 0 }).sueldo = sf;
     }
     let comisiones = 0, sueldosFijos = 0;
     for (const p of Object.values(personas)) { p.total = p.comision + p.sueldo; comisiones += p.comision; sueldosFijos += p.sueldo; }
     return {
-      anio, sem, venta, costo, ganancia, cocina, comisiones, sueldosFijos, vendedores: comisiones + sueldosFijos,
+      anio, sem, cfg, venta, costo, ganancia, cocina, comisiones, sueldosFijos, vendedores: comisiones + sueldosFijos,
       negocio: ganancia - cocina - comisiones - sueldosFijos, personas, margen: venta ? ganancia / venta : 0, pedidos: w?.pedidos || 0, kilos: w?.kilos || 0,
     };
   });
@@ -200,8 +223,8 @@ export function sumaReparto(lista) {
   for (const r of lista) {
     for (const k of ['venta', 'costo', 'ganancia', 'cocina', 'comisiones', 'sueldosFijos', 'vendedores', 'negocio', 'pedidos', 'kilos']) t[k] += r[k] || 0;
     for (const p of Object.values(r.personas || {})) {
-      const x = (t.personas[p.id] ||= { id: p.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, comision: 0, sueldo: 0, total: 0 });
-      for (const k of ['venta', 'costo', 'ganancia', 'pedidos', 'comision', 'sueldo', 'total']) x[k] += p[k] || 0;
+      const x = (t.personas[p.id] ||= { id: p.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, comision: 0, sueldo: 0, cocina: 0, total: 0 });
+      for (const k of ['venta', 'costo', 'ganancia', 'pedidos', 'comision', 'sueldo', 'cocina', 'total']) x[k] += p[k] || 0;
     }
   }
   t.margen = t.venta ? t.ganancia / t.venta : 0;
@@ -212,48 +235,89 @@ export function nombreCocina() {
   return c.length === 1 ? `Cocina (${c[0].nombre.split(' ')[0]})` : 'Cocina';
 }
 export const nombrePersona = id => (id === COCINA ? nombreCocina() : nombreMiembro(id));
-// Pagos de sueldos: un pago cubre semanas de una persona, o de todos (los que venían de tus notas "cobrado").
-export function pagado(persona, anio, sem) {
-  return memoize(`pg${persona}-${anio}-${sem}`, () => S.pagos.find(p => +p.anio === +anio && (p.semanas || []).map(Number).includes(+sem)
-    && (!p.para || p.para === 'todos' || p.para === persona)) || null);
+// ---------- pagos de sueldos: lo que toca contra lo que ya se pagó
+// Un pago cubre semanas de una persona, o de todos. Guarda cuánto se le dio a cada quien por semana; si después se anota,
+// se corrige o se borra una venta de esa semana, la diferencia sale como ajuste (a favor o en contra).
+const cubre = (pago, persona) => !pago.para || pago.para === 'todos' || pago.para === persona;
+const semanasDe = pago => (pago.semanas || []).map(Number);
+const pagosDe = (anio, sem) => memoize(`pgs${anio}-${sem}`, () => S.pagos.filter(p => +p.anio === +anio && semanasDe(p).includes(+sem)));
+function leToca(persona, anio, sem) {
+  const r = reparto(+anio, +sem);
+  return round2(persona === COCINA ? r.cocina : r.personas[persona]?.total || 0);
 }
-// Una venta vendida en una semana que ya se pagó: cambiarla movería sueldos ya entregados.
-export function semanaPagadaDe(p) {
-  const f = p?.estatus === 'VENDIDO' ? fechaCuenta(p) : null;
-  if (!f) return false;
-  const w = semanaDe(f);
-  return S.pagos.some(x => +x.anio === +w.anio && (x.semanas || []).map(Number).includes(+w.sem));
+function parteDelPago(pago, persona, sem) {
+  const detalle = pago.porSemana?.[sem];
+  if (detalle) return +detalle[persona] || 0;
+  if (!pago.montos) return leToca(persona, pago.anio, sem); // los que venían de tus notas "cobrado": se dan por completos
+  const sems = semanasDe(pago), total = +pago.montos[persona] || 0;
+  if (sems.length === 1) return total;
+  // Pago de varias semanas sin desglose: si no cuadra, la diferencia se le carga a la última.
+  const ultima = Math.max(...sems);
+  if (sem !== ultima) return leToca(persona, pago.anio, sem);
+  return round2(total - sems.filter(s => s !== ultima).reduce((a, s) => a + leToca(persona, pago.anio, s), 0));
+}
+// La cuenta de una persona en una semana. "falta" es lo que se le debe; negativo si se le pagó de más.
+export function cuentaSemana(persona, anio, sem) {
+  return memoize(`cta${persona}-${anio}-${sem}`, () => {
+    const toca = leToca(persona, anio, sem);
+    const pagos = pagosDe(anio, sem).filter(p => cubre(p, persona));
+    const pagado = round2(pagos.reduce((a, p) => a + parteDelPago(p, persona, +sem), 0));
+    const dif = round2(toca - pagado);
+    return { persona, anio, sem, toca, pagado, falta: Math.abs(dif) < 0.05 ? 0 : dif, pagos };
+  });
 }
 export function deudasSemana(anio, sem) {
   const r = reparto(anio, sem);
-  const d = Object.values(r.personas).filter(p => p.total > 0.004).map(p => ({ persona: p.id, monto: p.total }));
-  if (r.cocina > 0.004) d.push({ persona: COCINA, monto: r.cocina });
-  return d.map(x => ({ ...x, pago: pagado(x.persona, anio, sem) }));
+  const ids = new Set(Object.values(r.personas).filter(p => p.total > 0.004).map(p => p.id));
+  if (r.cocina > 0.004) ids.add(COCINA);
+  // También quien ya cobró aunque hoy no le toque nada (se borró o se corrigió una venta).
+  for (const p of pagosDe(anio, sem)) Object.keys(p.porSemana?.[sem] || (semanasDe(p).length === 1 && p.montos) || {}).forEach(id => ids.add(id));
+  const me = S.me || {};
+  return [...ids].filter(id => me.admin || id === me.miembroId || (id === COCINA && me.cocina))
+    .map(id => cuentaSemana(id, anio, sem)).filter(c => c.toca || c.pagado).map(c => ({ ...c, monto: c.toca, pago: c.pagos.length && !c.falta ? c.pagos[0] : null }));
 }
 export function estadoPagoSemana(anio, sem) {
   const d = deudasSemana(anio, sem);
   if (!d.length) return '';
-  const n = d.filter(x => x.pago).length;
-  return n === d.length ? 'pagada' : n ? 'parcial' : 'pendiente';
+  if (d.every(x => !x.falta)) return 'pagada';
+  if (d.every(x => x.pagos.length)) return 'ajuste';
+  return d.some(x => x.pagos.length) ? 'parcial' : 'pendiente';
 }
 // Lo que se debe por persona de semanas ya cerradas (desde Ajustes, "controlar pagos desde").
 export function porPagar() {
   return memoize('porPagar', () => {
     const hoy = semanaActual();
+    const cerrados = S.me?.admin ? [] : (S.config.aniosCerrados || []).map(Number); // esas ventas solo las ve administración
     const out = {};
     for (let y = +S.config.pagosDesde || hoy.anio; y <= hoy.anio; y++) {
+      if (cerrados.includes(y)) continue;
       const ultima = y === hoy.anio ? hoy.sem - 1 : semanasDelAnio(y);
       for (let sem = 1; sem <= ultima; sem++) {
         for (const x of deudasSemana(y, sem)) {
-          if (x.pago) continue;
+          if (!x.falta) continue;
           const o = (out[x.persona] ||= { persona: x.persona, monto: 0, semanas: [] });
-          o.monto += x.monto;
-          o.semanas.push({ anio: y, sem, monto: x.monto });
+          o.monto = round2(o.monto + x.falta);
+          o.semanas.push({ anio: y, sem, monto: x.falta, ajuste: x.pagos.length > 0 });
         }
       }
     }
     return out;
   });
+}
+// ¿La venta ya había entrado en un pago a su vendedor? Las que se anotan después de pagar todavía se pueden corregir.
+const cuandoSePago = x => x.registrado || (x.fecha ? `${x.fecha}T23:59:59` : '');
+export function semanaPagadaDe(p) {
+  const f = p?.estatus === 'VENDIDO' ? fechaCuenta(p) : null;
+  if (!f) return false;
+  const w = semanaDe(f);
+  return pagosDe(w.anio, w.sem).some(x => cubre(x, p.vendedorId) && (!p.registrado || !cuandoSePago(x) || p.registrado <= cuandoSePago(x)));
+}
+// ¿Cae en una semana que ya se le pagó a alguien? Entonces lo que cambie sale como ajuste.
+export function caeEnPagada(p) {
+  const f = p?.estatus === 'VENDIDO' ? fechaCuenta(p) : null;
+  if (!f) return false;
+  const w = semanaDe(f);
+  return pagosDe(w.anio, w.sem).some(x => cubre(x, p.vendedorId) || cubre(x, COCINA));
 }
 
 // ---------- insumos, recetas y costo de cada producto
@@ -307,7 +371,7 @@ export function planSemana(dias = 7) {
     };
     const pendientes = new Set();
     const recientes = new Map();
-    const desde = new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
+    const desde = toLocalIso(new Date(Date.now() - 28 * 864e5)).slice(0, 10);
     const genericos = [];
     for (const p of todosPedidos()) {
       if (p.estatus === 'POR ENTREGAR' && !p.preparado) { sumar(p.items, 1, 'pedidos'); pendientes.add(p.clienteId); continue; }
@@ -375,6 +439,19 @@ export const lineasDe = c => (Array.isArray(c?.lineas) && c.lineas.length ? c.li
 export const categoriaDe = l => (l.insumoId ? 'ingredientes' : l.categoria || 'otro');
 
 // ---------- clientes: frecuencia de compra para "resurtir"
+// Cada tienda guarda un resumen (qué días compró y qué llevó la última vez). Así quien vende sabe a cuáles les toca aunque
+// las haya surtido otra persona, sin ver ventas ajenas ni montos.
+const MAX_DIAS = 9;
+const diaDe = p => p.fecha.slice(0, 10);
+function resumenDe(lista) {
+  const xs = [...lista].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const ult = xs[xs.length - 1];
+  return {
+    dias: [...new Set(xs.map(diaDe))].slice(-MAX_DIAS),
+    items: ult ? ult.items.filter(i => +i.cant > 0).map(i => ({ productoId: i.productoId, cant: +i.cant })) : [],
+  };
+}
+const firmaResumen = r => JSON.stringify([r?.dias || [], (r?.items || []).map(i => [i.productoId, +i.cant])]);
 export function statsClientes() {
   return memoize('statsCli', () => {
     const m = new Map();
@@ -393,6 +470,17 @@ export function statsClientes() {
         s.pedidos++;
         if (p.fecha.startsWith(anio)) s.totalAnio += +p.total || 0;
         if (p.pago === 'CRÉDITO' && !p.cobrado) s.creditos.push(p);
+      }
+    }
+    if (!S.me?.admin) {
+      for (const c of S.clientes) {
+        const dias = c.resumen?.dias || [];
+        if (c.generico || !dias.length) continue;
+        let s = m.get(c.id);
+        if (!s) m.set(c.id, s = { dias: [], total: 0, totalAnio: 0, pedidos: 0, ultimo: null, consignas: [], creditos: [], merma: 0 });
+        s.dias = [...new Set([...s.dias, ...dias])].sort();
+        const ult = dias[dias.length - 1];
+        if (!s.ultimo || diaDe(s.ultimo) < ult) s.ultimo = { fecha: `${ult}T12:00:00`, clienteId: c.id, items: c.resumen.items || [], total: null, ajeno: true };
       }
     }
     for (const s of m.values()) {
@@ -445,6 +533,37 @@ export function clean(o) {
 }
 const quien = () => S.me?.email || '';
 
+// Escrituras que acompañan a una venta (el resumen de la tienda, el año cerrado). Van aparte: si alguna falla, la venta no se pierde.
+const acompanar = ops => { if (ops.length) backend.batchWrite(ops).catch(e => console.warn('datos que acompañan a la venta', e)); };
+// Si la venta estaba en un año cerrado, se quita de ahí al volver a guardarla: no deben quedar dos copias.
+function opsSacarDeArchivo(id) {
+  for (const [y, arr] of Object.entries(S.archivo)) {
+    if (arr.some(p => p.id === id)) return [{ type: 'set', col: 'archivo', id: String(y), data: { anio: +y, datos: JSON.stringify(arr.filter(p => p.id !== id)) } }];
+  }
+  return [];
+}
+// Deja al día el resumen de la tienda (o de las dos, si a la venta se le cambió el cliente).
+function opsResumen(nuevo, antes = null) {
+  const ops = [];
+  for (const id of new Set([nuevo?.clienteId, antes?.clienteId].filter(Boolean))) {
+    const c = cliMap().get(id);
+    if (!c || c.generico) continue;
+    const lista = todosPedidos().filter(p => p.clienteId === id && p.estatus !== 'CANCELADO' && p.id !== nuevo?.id && p.id !== antes?.id);
+    if (nuevo?.clienteId === id && nuevo.estatus !== 'CANCELADO') lista.push(nuevo);
+    let r = resumenDe(lista);
+    if (!S.me?.admin) {
+      // Quien vende solo ve lo suyo: se parte de lo que ya dice la tienda y se cambia nada más lo de esta venta.
+      const base = c.resumen || { dias: [], items: [] };
+      const quita = antes?.clienteId === id ? diaDe(antes) : null;
+      const dias = [...new Set([...(base.dias || []).filter(d => d !== quita || lista.some(p => diaDe(p) === d)), ...r.dias])].sort().slice(-MAX_DIAS);
+      const mia = r.dias[r.dias.length - 1];
+      r = { dias, items: mia && mia >= dias[dias.length - 1] ? r.items : base.items || [] };
+    }
+    if (firmaResumen(r) !== firmaResumen(c.resumen)) ops.push({ type: 'merge', col: 'clientes', id, data: { resumen: r } });
+  }
+  return ops;
+}
+
 export function guardarPedido(p) {
   const items = (p.items || []).filter(i => +i.cant > 0).map(i => ({ ...i, cant: +i.cant, precio: round2(+i.precio || 0), costo: +i.costo || 0 }));
   const data = clean({ ...p, items, ...totalesItems(items), editadoPor: quien() });
@@ -452,14 +571,30 @@ export function guardarPedido(p) {
   if (data.estatus !== 'POR ENTREGAR') delete data.entrega;
   if (data.cobrado === undefined) data.cobrado = data.pago !== 'CRÉDITO';
   const id = p.id || newId();
+  const antes = p.id ? todosPedidos().find(x => x.id === p.id) || null : null;
   backend.set('pedidos', id, data).catch(fallo('guardar la venta'));
+  acompanar([...opsSacarDeArchivo(id), ...opsResumen({ ...data, id }, antes)]);
   return id;
 }
-export const actualizarPedido = (id, patch) => backend.update('pedidos', id, clean(patch)).catch(fallo('actualizar la venta'));
-export const borrarPedido = id => backend.remove('pedidos', id).catch(fallo('borrar la venta'));
-export const marcarEntregado = p => actualizarPedido(p.id, { estatus: 'VENDIDO', fecha: nowIso(), pedidoEl: p.fecha, editadoPor: quien() });
-export const marcarCobrado = p => actualizarPedido(p.id, { cobrado: true, cobradoEl: nowIso(), editadoPor: quien() });
-export const togglePreparado = p => actualizarPedido(p.id, { preparado: !p.preparado });
+function cambiarPedido(p, patch) {
+  // Una venta pendiente que quedó en un año cerrado vuelve completa a las ventas abiertas.
+  if (p.archivado) {
+    backend.set('pedidos', p.id, clean({ ...p, ...patch })).catch(fallo('actualizar la venta'));
+    acompanar(opsSacarDeArchivo(p.id));
+  } else backend.update('pedidos', p.id, clean(patch)).catch(fallo('actualizar la venta'));
+}
+export function borrarPedido(id) {
+  const p = todosPedidos().find(x => x.id === id);
+  backend.remove('pedidos', id).catch(fallo('borrar la venta'));
+  acompanar([...opsSacarDeArchivo(id), ...(p ? opsResumen(null, p) : [])]);
+}
+export function marcarEntregado(p) {
+  const patch = { estatus: 'VENDIDO', fecha: nowIso(), pedidoEl: p.fecha, editadoPor: quien() };
+  cambiarPedido(p, patch);
+  acompanar(opsResumen({ ...p, ...patch }, p));
+}
+export const marcarCobrado = p => cambiarPedido(p, { cobrado: true, cobradoEl: nowIso(), editadoPor: quien() });
+export const togglePreparado = p => cambiarPedido(p, { preparado: !p.preparado });
 
 // Liquidar consignación: filas = [{quedan, merma}] en el mismo orden que p.items; nueva = cantidades a dejar otra vez.
 export function liquidar(p, filas, nueva) {
@@ -474,13 +609,14 @@ export function liquidar(p, filas, nueva) {
   };
   const data = clean({ ...p, items: vendidos, ...tot, estatus: tot.total > 0 ? 'VENDIDO' : 'CANCELADO', fecha: ahora, consignacion, editadoPor: quien() });
   backend.set('pedidos', p.id, data).catch(fallo('liquidar la consignación'));
+  acompanar(opsSacarDeArchivo(p.id));
   let nuevaId = null;
   if (nueva && nueva.some(n => n > 0)) {
     nuevaId = guardarPedido({
       clienteId: p.clienteId, vendedorId: p.vendedorId, pago: p.pago || 'EFECTIVO', estatus: 'CONSIGNACIÓN', fecha: ahora,
       items: p.items.map((it, i) => ({ ...it, cant: nueva[i] || 0 })), comentario: 'Se dejó al liquidar la consignación anterior.',
     });
-  }
+  } else acompanar(opsResumen({ ...data, id: p.id }, p));
   return { total: tot.total, nuevaId };
 }
 
@@ -491,7 +627,17 @@ function guardarSimple(col, obj, extra = {}) {
 }
 export const guardarCliente = c => guardarSimple('clientes', c, { editadoPor: quien() });
 export const guardarProducto = p => guardarSimple('productos', p);
-export const guardarPago = p => guardarSimple('pagos', p, { por: quien() });
+// filas = [{ anio, sem, montos: { persona: monto } }]. Se guarda el desglose por semana para poder comparar después.
+export function registrarPago({ para = 'todos', filas, fecha = todayIso(), nota = '' }) {
+  const porAnio = {};
+  for (const f of filas) {
+    const a = (porAnio[f.anio] ||= { semanas: [], montos: {}, porSemana: {} });
+    a.semanas.push(+f.sem);
+    a.porSemana[f.sem] = Object.fromEntries(Object.entries(f.montos).map(([p, v]) => [p, round2(v)]));
+    for (const [p, v] of Object.entries(f.montos)) a.montos[p] = round2((a.montos[p] || 0) + round2(v));
+  }
+  return Object.entries(porAnio).map(([y, a]) => guardarSimple('pagos', { anio: +y, ...a, fecha, registrado: nowIso(), nota, para }, { por: quien() }));
+}
 export const guardarReceta = r => guardarSimple('recetas', r);
 export const borrar = (col, id) => backend.remove(col, id).catch(fallo(`borrar en ${col}`));
 export const guardarConfig = cfg => backend.set('config', 'app', clean({ ...S.config, ...cfg })).catch(fallo('guardar ajustes'));
@@ -607,37 +753,100 @@ export function guardarMiembro(m, correoAnterior = '') {
 }
 
 // ---------------------------------------------------------------- importar / respaldar / archivar
+const esperar = async (listo, ms = 10000) => { for (let q = 0; q < ms && !listo(); q += 100) await new Promise(r => setTimeout(r, 100)); return listo(); };
+// Año al que pertenece una venta: el de la semana en que cuenta (una venta a crédito cuenta cuando se cobra).
+const anioDe = p => +String(fechaCuenta(p) || p.fecha).slice(0, 4);
 export async function importar(json, onProgress) {
   if (!json || json.formato !== 'lamorita-app') throw new Error('Este archivo no es un respaldo de La Morita.');
-  const anioActual = new Date().getFullYear();
+  if (!(await esperar(() => ['config', 'clientes', 'pedidos', 'archivo'].every(c => S.loaded.has(c))))) throw new Error('Todavía no terminan de cargar tus datos. Espera un momento y vuelve a intentar.');
   const ops = [];
   const add = (col, arr) => (arr || []).forEach(d => ops.push({ type: 'set', col, id: String(d.id), data: clean(d) }));
-  ops.push({ type: 'set', col: 'config', id: 'app', data: clean({ ...DEFAULT_CONFIG, ...S.config, ...(json.config || {}) }) });
   const equipo = (json.equipo || []).map(m => {
     const correo = (m.correo || '').toLowerCase();
     return correo && correo === S.me?.email && S.me.admin ? { ...m, correo, admin: true } : { ...m, correo };
   });
   add('equipo', equipo);
   equipo.filter(m => m.correo).forEach(m => ops.push({ type: 'set', col: 'acceso', id: m.correo, data: accesoDe(m, String(m.id)) }));
+  // Ventas: solo se cierran los años de antes del pasado, y nunca una venta a la que le falte algo.
+  const vivas = new Set(S.pedidos.map(p => p.id));
+  const delArchivo = new Set(), abiertas = [], cerradas = {};
+  for (const p of json.pedidos || []) {
+    const id = String(p.id), y = anioDe(p);
+    delArchivo.add(id);
+    if (sePuedeCerrar(y) && !abierta(p)) {
+      (cerradas[y] ||= []).push({ ...clean(p), id });
+      if (vivas.has(id)) ops.push({ type: 'delete', col: 'pedidos', id }); // si no, seguiría saliendo la versión vieja
+    } else {
+      abiertas.push({ ...p, id });
+      ops.push({ type: 'set', col: 'pedidos', id, data: clean(p) });
+    }
+  }
+  // Años cerrados que ya había: se conserva lo que no viene en este archivo.
+  const quedan = {};
+  for (const [y, arr] of Object.entries(S.archivo)) quedan[y] = arr.filter(p => !delArchivo.has(p.id));
+  for (const y of new Set([...Object.keys(S.archivo), ...Object.keys(cerradas)])) {
+    const arr = [...(quedan[y] || []), ...(cerradas[y] || [])];
+    ops.push(arr.length ? { type: 'set', col: 'archivo', id: String(y), data: { anio: +y, datos: JSON.stringify(arr.map(p => ({ ...clean(p), id: p.id }))) } } : { type: 'delete', col: 'archivo', id: String(y) });
+  }
+  const aniosCerrados = [...new Set([...Object.keys(quedan).filter(y => quedan[y].length), ...Object.keys(cerradas)])].map(Number).sort();
+  ops.unshift({ type: 'set', col: 'config', id: 'app', data: clean({ ...DEFAULT_CONFIG, ...S.config, ...(json.config || {}), aniosCerrados }) });
+  // Clientes, cada uno con su resumen (cuenta también lo que ya se había anotado en la app).
+  const porCliente = new Map();
+  const contar = p => { if (p.fecha && p.estatus !== 'CANCELADO') { const l = porCliente.get(p.clienteId) || []; l.push(p); porCliente.set(p.clienteId, l); } };
+  [...abiertas, ...Object.values(cerradas).flat(), ...todosPedidos().filter(p => !delArchivo.has(p.id))].forEach(contar);
+  add('clientes', (json.clientes || []).map(c => (c.generico || !porCliente.has(String(c.id)) ? c : { ...c, resumen: resumenDe(porCliente.get(String(c.id))) })));
   add('productos', json.productos);
-  add('clientes', json.clientes);
   add('compras', json.compras);
   add('insumos', json.insumos);
   add('pagos', json.pagos);
   add('produccion', json.produccion);
   add('recetas', json.recetas);
-  const viejos = {};
-  for (const p of json.pedidos || []) {
-    const y = +String(p.fecha).slice(0, 4);
-    if (y < anioActual) (viejos[y] ||= []).push({ ...clean(p), id: String(p.id) });
-    else ops.push({ type: 'set', col: 'pedidos', id: String(p.id), data: clean(p) });
-  }
-  for (const [y, arr] of Object.entries(viejos)) {
-    const prev = (S.archivo[y] || []).filter(p => !arr.some(a => a.id === p.id));
-    ops.push({ type: 'set', col: 'archivo', id: String(y), data: { anio: +y, datos: JSON.stringify([...prev.map(p => ({ ...clean(p), id: p.id })), ...arr]) } });
-  }
   await backend.batchWrite(ops, onProgress);
-  return { pedidos: (json.pedidos || []).length, clientes: (json.clientes || []).length, archivados: Object.keys(viejos).sort() };
+  return { pedidos: (json.pedidos || []).length, clientes: (json.clientes || []).length, archivados: Object.keys(cerradas).sort() };
+}
+
+// Al abrir la app, administración deja al día lo que los demás no pueden calcular solos: el resumen de cada tienda, el
+// desglose de los pagos que no lo traían y los años cerrados. Solo con datos recién bajados del servidor y una vez por sesión.
+export function ponerAlDia() {
+  if (alDia || !S.me?.admin || pendientes()) return 0;
+  if (!['config', 'equipo', 'productos', 'clientes', 'pedidos', 'pagos', 'archivo'].every(c => S.loaded.has(c) && S.fresco[c])) return 0;
+  alDia = true;
+  const ops = [];
+  const porCliente = new Map();
+  for (const p of todosPedidos()) if (p.estatus !== 'CANCELADO') { const l = porCliente.get(p.clienteId) || []; l.push(p); porCliente.set(p.clienteId, l); }
+  for (const c of S.clientes) {
+    if (c.generico) continue;
+    const r = resumenDe(porCliente.get(c.id) || []);
+    if (firmaResumen(r) !== firmaResumen(c.resumen)) ops.push({ type: 'merge', col: 'clientes', id: c.id, data: { resumen: r } });
+  }
+  for (const p of S.pagos) {
+    if (p.porSemana || !semanasDe(p).length) continue;
+    const porSemana = {}, montos = {};
+    for (const sem of semanasDe(p)) {
+      const r = reparto(+p.anio, sem);
+      porSemana[sem] = {};
+      for (const id of [...Object.keys(r.personas), COCINA]) {
+        const v = cubre(p, id) ? leToca(id, p.anio, sem) : 0;
+        if (v) { porSemana[sem][id] = v; montos[id] = round2((montos[id] || 0) + v); }
+      }
+    }
+    // Si traía montos y ya no cuadran, se deja como está: la diferencia sale como ajuste.
+    if (p.montos && [...new Set([...Object.keys(montos), ...Object.keys(p.montos)])].some(id => Math.abs((montos[id] || 0) - (+p.montos[id] || 0)) >= 0.05)) continue;
+    ops.push({ type: 'merge', col: 'pagos', id: p.id, data: { porSemana, montos } });
+  }
+  // Años cerrados: el pasado se vuelve a abrir si lo cerró una versión anterior, y lo que sigue pendiente sale del archivo.
+  const vivas = new Set(S.pedidos.map(p => p.id));
+  for (const [y, arr] of Object.entries(S.archivo)) {
+    const salen = arr.filter(p => !sePuedeCerrar(y) || abierta(p));
+    if (!salen.length) continue;
+    salen.filter(p => !vivas.has(p.id)).forEach(p => ops.push({ type: 'set', col: 'pedidos', id: p.id, data: clean(p) }));
+    const quedan = arr.filter(p => !salen.includes(p));
+    ops.push(quedan.length ? { type: 'set', col: 'archivo', id: String(y), data: { anio: +y, datos: JSON.stringify(quedan) } } : { type: 'delete', col: 'archivo', id: String(y) });
+  }
+  const cerrados = Object.keys(S.archivo).filter(sePuedeCerrar).map(Number).sort();
+  if (JSON.stringify(cerrados) !== JSON.stringify((S.config.aniosCerrados || []).map(Number).sort())) ops.push({ type: 'merge', col: 'config', id: 'app', data: { aniosCerrados: cerrados } });
+  if (ops.length) backend.batchWrite(ops).catch(e => console.warn('poner al día', e));
+  return ops.length;
 }
 
 export function respaldo() {
@@ -664,16 +873,19 @@ export function csvVentas() {
 }
 
 export async function archivarAnio(y) {
-  const live = S.pedidos.filter(p => p.fecha.startsWith(String(y)));
+  if (!sePuedeCerrar(y)) throw new Error('El año en curso y el pasado se quedan abiertos.');
+  const delAnio = S.pedidos.filter(p => anioDe(p) === +y);
+  const live = delAnio.filter(p => !abierta(p));
   const byId = new Map((S.archivo[y] || []).map(p => [p.id, p]));
   live.forEach(p => byId.set(p.id, { ...clean(p), id: p.id }));
   const datos = JSON.stringify([...byId.values()]);
   if (datos.length > 900000) throw new Error('El año tiene demasiadas ventas para un solo archivo.');
   await backend.batchWrite([
     { type: 'set', col: 'archivo', id: String(y), data: { anio: +y, datos } },
+    { type: 'merge', col: 'config', id: 'app', data: { aniosCerrados: [...new Set([...(S.config.aniosCerrados || []).map(Number), +y])].sort() } },
     ...live.map(p => ({ type: 'delete', col: 'pedidos', id: p.id })),
   ]);
-  return live.length;
+  return { cerradas: live.length, abiertas: delAnio.length - live.length };
 }
 
 // ---------------------------------------------------------------- texto de la nota (WhatsApp)

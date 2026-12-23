@@ -5,8 +5,11 @@ PICTURE: la nota (papel con orilla de sierra, columnas Cant. / Producto / Import
 COLOUR and TYPE: mora (#6B1F87) de la marca sobre papel claro; canela y nuez solo como puntos de sabor. Nunito, redonda como el logo.
 LAYOUT: una columna para el teléfono, pestañas abajo y botón + como en AppSheet; en pantalla grande el panel pasa a dos columnas.
 */
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 200 1000; font-display: swap; src: url(../vendor/nunito.woff2) format('woff2'); }
 :root {
   color-scheme: light dark;
+  --logo-d: light-dark(#1F140F, #FFFFFF);
+  --logo-p: light-dark(#833089, #C78BCD);
   --mora: light-dark(#6B1F87, #C69AE0);
   --mora-ink: light-dark(#FFFFFF, #121212);
   --mora-wash: light-dark(#F1E7F6, #2A2230);
@@ -353,6 +356,14 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .fv-mas > summary small { color: var(--ink-2); font-weight: 600; font-size: 13.5px; }
 .fv-mas > summary::after { content: '+'; margin-left: auto; color: var(--mora); font-size: 20px; line-height: 1; }
 .fv-mas[open] > summary::after { content: '−'; }
+
+.fv-aviso { display: flex; align-items: center; gap: 10px; background: var(--mora-wash); border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; font-size: 14.5px; font-weight: 700; }
+.fv-aviso > .ic { color: var(--mora); }
+.fv-aviso > span { flex: 1; }
+.fv-aviso .btn { background: var(--card); }
+
+#p-pagar .btn.block { margin-top: 10px; }
+#p-pagar .btn.block ~ p, #p-pagar .ok-line ~ p { margin-top: 10px; }
 
 /* la nota */
 .nota {

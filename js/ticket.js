@@ -84,7 +84,7 @@ export function textoTicket(renglones, ancho) {
 }
 
 // ---------------------------------------------------------------- logo
-// El logo se imprime en blanco y negro (sin grises). Si no hay logo subido, se dibuja "lamorita" con la letra de la app.
+// El logo se imprime en blanco y negro (sin grises). Si no hay logo subido, se usa el de La Morita.
 export const PUNTOS = { 58: 384, 80: 576 };
 const cargarImagen = src => new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo leer la imagen.')); i.src = src; });
 
