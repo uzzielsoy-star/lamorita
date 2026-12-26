@@ -5,7 +5,7 @@ import { openSheet, onAct } from '../ui.js';
 import { ic } from '../icons.js';
 import { mascota } from '../mascota.js';
 
-const claveGuia = me => `lm-guia-v1-${me.admin ? 'a' : ''}${me.vende ? 'v' : ''}${me.cocina ? 'c' : ''}-${me.email || ''}`;
+const claveGuia = me => `lm-guia-v2-${me.admin ? 'a' : ''}${me.vende ? 'v' : ''}${me.cocina ? 'c' : ''}-${me.email || ''}`;
 
 function pasosDe(me) {
   const P = [];
@@ -14,7 +14,7 @@ function pasosDe(me) {
   P.push({
     masc: ['abuela', { pose: 'plato', expr: 'platicando' }], ic: 'store', t: `¡Hola${nombre ? `, ${nombre}` : ''}!`,
     p: 'Esta es la app de La Morita para registrar ventas, visitar tiendas y llevar la cocina. Te enseñamos lo básico en un minuto.',
-    l: ['Abajo están las secciones; toca una para cambiar.', 'Lo que guardas le llega al resto del equipo.'],
+    l: ['Abajo están las secciones; toca una para cambiar.', 'Arriba, en "Más", están tu cuenta, los productos, la impresora y esta guía.', 'Lo que guardas le llega al resto del equipo.'],
   });
   if (cocinaSola) {
     P.push({
@@ -36,8 +36,8 @@ function pasosDe(me) {
   if (me.admin || me.vende) {
     P.push({
       ic: 'plus', t: 'Registrar una venta',
-      p: 'Toca el botón morado + que está abajo a la derecha en Ventas.',
-      l: ['Primero sale la tienda más cercana a donde estás.', 'Elige menudeo o mayoreo y suma productos con + y −; el total se hace solo.', 'Elige si es vendido, por entregar o consignación, y guarda.'],
+      p: 'Toca "Nueva venta" en tu inicio o "Vender" en la barra de abajo. Es un paso por pantalla.',
+      l: ['Toca las galletas que se llevan; el total se hace solo. Toca el número para escribir la cantidad o cambiar el precio.', 'Elige para quién es: la tienda donde estás sale primero.', 'Elige cómo paga, revisa el resumen y confirma. Nada se guarda antes.'],
     });
     P.push({
       ic: 'receipt', t: 'Estatus y cobros',
@@ -46,20 +46,20 @@ function pasosDe(me) {
     });
     if (!cocinaSola) P.push({
       ic: 'nav', t: 'A quién visitar',
-      p: 'En Clientes, "Resurtir" te dice qué tiendas ya tocan según cada cuánto compran.',
+      p: 'En Tiendas, "Resurtir" te dice qué tiendas ya tocan según cada cuánto compran.',
       l: ['"Ruta" las ordena para dar la vuelta más corta y la abre en Google Maps.', '"Avisar" manda un WhatsApp a la tienda antes de llegar.'],
     });
   }
   if (me.admin) {
     P.push({
-      ic: 'chart', t: 'Tu panel',
-      p: 'En Panel ves la venta de cada semana y a dónde va el dinero, igual que tu hoja CALCULAR.',
-      l: [`Sueldos: ${pct(S.config.pctSueldos)} de la ganancia; cocina ${pct(pctCocina())} y vendedores ${pct(pctComisionGeneral())} de lo que vende cada uno.`, 'Cuando pagues, toca "Pagar" para que la semana quede saldada.', 'En Más: equipo, productos y precios, compras, impresora y respaldo.'],
+      ic: 'chart', t: 'Tus cuentas',
+      p: 'En Cuentas ves la venta de cada semana y a dónde va el dinero, igual que tu hoja CALCULAR.',
+      l: [`Sueldos: ${pct(S.config.pctSueldos)} de la ganancia; cocina ${pct(pctCocina())} y vendedores ${pct(pctComisionGeneral())} de lo que vende cada uno.`, 'Cuando pagues, toca "Pagar" para que la semana quede saldada.', 'En Más (arriba): cocina, equipo, productos y precios, compras, impresora y respaldo.'],
     });
   } else if (me.vende || me.cocina) {
     P.push({
       ic: 'coins', t: 'Tu pago',
-      p: 'En "Mi semana" ves cuánto te toca esta semana y lo que está pendiente de pagarte.',
+      p: 'En "Mi pago" ves cuánto te toca esta semana y lo que está pendiente de pagarte.',
       l: [me.vende ? 'Vendiendo: tu parte de la ganancia de lo que vendes.' : '', me.cocina ? 'Cocina: tu parte de la ganancia de todas las ventas.' : '', 'Se actualiza solo con cada venta.'].filter(Boolean),
     });
   }

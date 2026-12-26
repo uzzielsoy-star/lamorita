@@ -222,7 +222,7 @@ export function historiaAuto() {
   return true;
 }
 
-// Tarjeta para abrirla cuando quieran (Panel, Mi semana, Cocina).
+// Tarjeta para abrirla cuando quieran (Inicio, Cuentas, Mi pago, Cocina).
 export function tarjetaHistoria() {
   const w = semanaHistoria();
   const vista = S.me && lsGet(claveVista(S.me, w));

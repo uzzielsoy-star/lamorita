@@ -1,5 +1,6 @@
 // Íconos de línea (24×24, trazo = color del texto).
 const P = {
+  home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',

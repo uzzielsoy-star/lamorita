@@ -6,7 +6,7 @@ import {
 import { onAct, openSheet, toast, field, pill, empty, confirmar, seg, bindSeg } from '../ui.js';
 import { esc, fmtNum, fmtFecha, todayIso, semanaDe, semanaActual, hace, money, waLink } from '../util.js';
 import { ic } from '../icons.js';
-import { abrirPedido } from './pedido.js';
+import { abrirPedido, htmlNuevaVenta, accionesVenta } from './pedido.js';
 import { celebrar } from '../animaciones.js';
 import { tarjetaHistoria } from './historias.js';
 
@@ -20,12 +20,13 @@ export const vistaCocina = {
     this.el = el;
     el.innerHTML = `<div class="page">
       <div class="page-head"><h1>${esc(titulo)}</h1><p class="sub" id="k-sub"></p></div>
-      ${S.me?.cocina ? tarjetaHistoria() : ''}
+      <div id="k-venta"></div>
       <section class="card" id="k-prep"></section>
       <section class="card" id="k-plan"></section>
       <section class="card" id="k-horn"></section>
       <section class="card" id="k-inv" hidden></section>
       <section class="card" id="k-ins"></section>
+      ${S.me?.cocina ? tarjetaHistoria() : ''}
     </div>`;
     onAct(el, {
       listo: d => { const p = todosPedidos().find(x => x.id === d.id); if (p) togglePreparado(p); },
@@ -36,12 +37,14 @@ export const vistaCocina = {
         if (h && await confirmar({ titulo: 'Borrar horneada', texto: 'Se quita del registro y los insumos que restó regresan al inventario.', ok: 'Borrar', peligro: true })) borrarHorneada(h);
       },
       ...accionesInsumos,
+      ...accionesVenta(() => this.update()),
     });
     this.update();
   },
   update() {
     const el = this.el;
     const pm = prodMap();
+    if (S.me.cocina && !S.me.admin) el.querySelector('#k-venta').innerHTML = htmlNuevaVenta(); // su inicio es esta pantalla
     // --- por preparar
     const porEntregar = todosPedidos().filter(p => p.estatus === 'POR ENTREGAR').sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999') || a.fecha.localeCompare(b.fecha));
     const falta = porEntregar.filter(p => !p.preparado);
@@ -58,7 +61,7 @@ export const vistaCocina = {
           <small>${p.entrega ? `Entregar ${esc(fmtFecha(p.entrega, { dow: true }))}` : `Pedido ${esc(hace(p.fecha))}`}${p.comentario ? `, ${esc(p.comentario)}` : ''}</small>
           <small class="prep-items">${p.items.map(i => `${i.cant} × ${esc(pm.get(i.productoId)?.nombre || '')}`).join('<br>')}</small></span></button>
         <button class="btn ${p.preparado ? 'soft' : 'primary'} sm" data-act="listo" data-id="${esc(p.id)}" aria-pressed="${!!p.preparado}">${p.preparado ? `${ic('check')} Listo` : 'Marcar listo'}</button></li>`).join('')}</ul>`
-        : empty('No hay pedidos por entregar.', 'Cuando alguien registre una venta con estatus "Por entregar" aparece aquí.')}`;
+        : empty('No hay pedidos por entregar.', 'Cuando alguien registre una venta como pedido aparece aquí.')}`;
 
     // --- plan de la semana
     const semK = semanaActual().key;

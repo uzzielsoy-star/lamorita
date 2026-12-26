@@ -1,4 +1,4 @@
-// Armazón de la app: acceso por rol, pestañas, rutas (#ventas, #clientes…) y estado de sincronización.
+// Armazón de la app: acceso por rol, pestañas, rutas (#inicio, #ventas, #clientes…) y estado de sincronización.
 import { LOGO } from './logo.js';
 import { S, setBackend, startSync, stopSync, subscribe, listo, pendientes, onError, getBackend, ponerAlDia } from './store.js';
 import { mostrarGuia } from './views/guia.js';
@@ -8,6 +8,7 @@ import { mascota } from './mascota.js';
 import { closeAllSheets, toast } from './ui.js';
 import { esc, lsGet, lsSet, lsDel, $ } from './util.js';
 import { ic } from './icons.js';
+import { vistaInicio } from './views/inicio.js';
 import { vistaVentas } from './views/ventas.js';
 import { vistaClientes } from './views/clientes.js';
 import { vistaPanel, vistaSemana } from './views/panel.js';
@@ -16,33 +17,37 @@ import { vistaMas, vistaProductos, vistaCompras, vistaInsumos, vistaEquipo, vist
 import { abrirFormPedido } from './views/pedido.js';
 
 const VISTAS = {
-  ventas: { v: vistaVentas, tab: 'ventas', fab: true },
-  clientes: { v: vistaClientes, tab: 'clientes', fab: true },
+  inicio: { v: vistaInicio, tab: 'inicio' },
+  ventas: { v: vistaVentas, tab: 'ventas' },
+  clientes: { v: vistaClientes, tab: 'clientes' },
   panel: { v: vistaPanel, tab: 'panel' },
-  semana: { v: vistaSemana, tab: 'semana', fab: true },
+  semana: { v: vistaSemana, tab: 'semana' },
   cocina: { v: vistaCocina, tab: 'cocina' },
   mas: { v: vistaMas, tab: 'mas' },
   productos: { v: vistaProductos, tab: 'mas' },
   compras: { v: vistaCompras, tab: 'mas' },
-  insumos: { v: vistaInsumos, tab: 'mas' },
+  insumos: { v: vistaInsumos, tab: 'insumos' },
   equipo: { v: vistaEquipo, tab: 'mas' },
   pagos: { v: vistaPagos, tab: 'mas' },
   ajustes: { v: vistaAjustes, tab: 'mas' },
 };
 
+// Barra de abajo según lo que hace cada quien. "Vender" es un botón que empieza una venta, no una pantalla.
+// Lo demás (cuenta, productos, compras, ajustes…) está en Más, que se abre con el nombre de arriba.
 export function tabsDe(me) {
-  const t = [];
-  // Quien cocina ve primero su cocina; luego ventas y lo demás.
-  if (me.cocina && !me.admin) t.push(['cocina', 'Cocina', 'chef']);
-  if (me.admin || me.vende) t.push(['ventas', 'Ventas', 'receipt'], ['clientes', 'Clientes', 'store']);
-  if (me.admin) t.push(['panel', 'Panel', 'chart']);
-  if (!me.admin && (me.vende || me.cocina)) t.push(['semana', 'Mi semana', 'coins']);
-  t.push(['mas', 'Más', 'more']);
+  const vende = me.admin || me.vende, soloCocina = me.cocina && !me.admin, t = [];
+  if (soloCocina) t.push(['cocina', 'Cocina', 'chef'], ['insumos', 'Insumos', 'box']);
+  else t.push(['inicio', me.admin ? 'Hoy' : 'Inicio', 'home']);
+  if (vende && !soloCocina) t.push(['clientes', 'Tiendas', 'store']);
+  if (vende) t.push(['vender', 'Vender', 'plus'], ['ventas', 'Ventas', 'receipt']);
+  t.push(me.admin ? ['panel', 'Cuentas', 'chart'] : ['semana', 'Mi pago', 'coins']);
   return t;
 }
 function permitidas(me) {
   const s = new Set(tabsDe(me).map(t => t[0]));
-  s.add('productos');
+  s.delete('vender');
+  s.add('productos').add('mas');
+  if (me.admin || me.vende) s.add('clientes');
   if (me.admin) ['cocina', 'compras', 'insumos', 'equipo', 'pagos', 'ajustes'].forEach(x => s.add(x));
   if (me.cocina) { s.add('insumos'); s.add('compras'); }
   return s;
@@ -61,7 +66,6 @@ function route() {
   actual = r;
   pintarTabs();
   const def = VISTAS[r];
-  $('#fab').hidden = !(def.fab && (S.me.vende || S.me.admin));
   if (!listo()) {
     esperando = true;
     montada = null;
@@ -85,7 +89,14 @@ function pintarTabs() {
   if (!S.me) { nav.hidden = true; return; }
   const tab = VISTAS[actual]?.tab;
   nav.hidden = false;
-  nav.innerHTML = tabsDe(S.me).map(([k, l, i]) => `<a href="#${k}" class="tab${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}><span class="tab-ic">${ic(i)}</span><span>${esc(l)}</span></a>`).join('');
+  nav.innerHTML = tabsDe(S.me).map(([k, l, i]) => (k === 'vender'
+    ? `<button type="button" class="tab vende" data-vender>${ic(i)}<span>${esc(l)}</span></button>`
+    : `<a href="#${k}" class="tab${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${ic(i)}<span>${esc(l)}</span></a>`)).join('');
+  const yo = $('#yo'), nombre = (S.me.nombre || S.me.email || '').split(' ')[0];
+  yo.hidden = false;
+  yo.classList.toggle('on', tab === 'mas');
+  yo.innerHTML = `<i>${esc(nombre.slice(0, 1).toUpperCase())}</i><span>Más</span>`;
+  yo.setAttribute('aria-label', `Más: cuenta de ${nombre}, productos, compras y ajustes`);
 }
 
 function pintarSync() {
@@ -112,7 +123,7 @@ function pantalla(html) {
   S.me = null;
   stopSync();
   $('#tabs').hidden = true;
-  $('#fab').hidden = true;
+  $('#yo').hidden = true;
   view().innerHTML = `<div class="login"><div class="login-card">${mascota('abuela', { pose: 'plato', expr: 'sonrisa', cls: 'login-masc', alt: 'La abuela lamorita' })}<p class="wm big">${LOGO}</p>${html}</div></div>`;
 }
 function pantallaLogin() {
@@ -128,6 +139,15 @@ function pantallaSinAcceso(user, inactivo = false) {
     <p>Entraste como <b>${esc(user.email)}</b>. Pídele al administrador que te agregue en Más, Equipo, con este correo.</p>
     <button class="btn soft block" id="btn-salir">${ic('logout')} Entrar con otra cuenta</button>`);
   $('#btn-salir').addEventListener('click', () => getBackend().signOut());
+}
+
+// Colores: como el teléfono, o siempre claros u oscuros.
+export const temaActual = () => lsGet('lm-tema', 'auto');
+export function ponerTema(t = temaActual()) {
+  lsSet('lm-tema', t);
+  const h = document.documentElement;
+  if (t === 'auto') delete h.dataset.theme; else h.dataset.theme = t;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = (t === 'auto' ? m.media.includes('dark') : t === 'dark') ? '#131313' : '#FFFFFF'; });
 }
 
 const permisos = a => JSON.stringify([a?.nombre || '', !!a?.admin, !!a?.vende, !!a?.cocina, a?.miembroId || null, a?.activo !== false]);
@@ -195,6 +215,7 @@ export function cambiarRol(k) {
 export function cerrarSesion() { stopSync(); S.me = null; getBackend().signOut(); }
 
 export function startApp(backend, { demoMe = null } = {}) {
+  ponerTema();
   setBackend(backend);
   document.documentElement.classList.toggle('demo', backend.mode === 'demo');
   $('#demo-chip').hidden = backend.mode !== 'demo';
@@ -209,7 +230,8 @@ export function startApp(backend, { demoMe = null } = {}) {
   window.addEventListener('hashchange', () => { closeAllSheets({ history: false }); route(); });
   window.addEventListener('online', pintarSync);
   window.addEventListener('offline', pintarSync);
-  $('#fab').addEventListener('click', () => abrirFormPedido());
+  $('#tabs').addEventListener('click', e => { if (e.target.closest('[data-vender]')) abrirFormPedido(); });
+  window.addEventListener('lm-borrador', () => { if (S.me && !esperando) montada?.v.update?.(); }); // el inicio ofrece seguir la venta que quedó a medias
   backend.onAuth(user => {
     if (demoMe) { entrar({ ...demoMe }); return; }
     if (!user) { pantallaLogin(); return; }

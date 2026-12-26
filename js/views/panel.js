@@ -1,4 +1,4 @@
-// Panel (administración) y Mi semana (vendedores y cocina): ventas, reparto, comisiones, sueldos fijos y pagos.
+// Cuentas (administración) y Mi pago (vendedores y cocina): ventas, reparto, comisiones, sueldos fijos y pagos.
 import {
   S, semanas, reparto, sumaReparto, porPagar, cuentaSemana, deudasSemana, estadoPagoSemana, todosPedidos, aniosConVentas, prodMap,
   nombreCliente, nombrePersona, nombreCocina, porCobrar, registrarPago, statsClientes, pctCocina, pctComisionDe, pctComisionGeneral, eqMap, COCINA,
@@ -65,7 +65,7 @@ export const vistaPanel = {
     this.el = el;
     if (sel == null) sel = semanaPorDefecto(anio);
     el.innerHTML = `<div class="page panel">
-      <div class="page-head"><h1>Panel</h1><div class="chips" id="p-anios" role="group" aria-label="Año"></div></div>
+      <div class="page-head"><h1>Cuentas</h1><div class="chips" id="p-anios" role="group" aria-label="Año"></div></div>
       ${tarjetaHistoria()}
       <div class="panel-grid">
         <section class="card hero-card" id="p-semana"></section>
@@ -368,11 +368,11 @@ export function abrirRegistrarPago({ persona = 'todos' } = {}) {
   render();
 }
 
-// ---------------------------------------------------------------- Mi semana (vendedores y cocina)
+// ---------------------------------------------------------------- Mi pago (vendedores y cocina)
 export const vistaSemana = {
   mount(el) {
     this.el = el;
-    el.innerHTML = `<div class="page"><div class="page-head"><h1>Mi semana</h1><p class="sub" id="s-sub"></p></div>${tarjetaHistoria()}<div id="s-body"></div></div>`;
+    el.innerHTML = `<div class="page"><div class="page-head"><h1>Mi pago</h1><p class="sub" id="s-sub"></p></div>${tarjetaHistoria()}<div id="s-body"></div></div>`;
     onAct(el, { ped: d => abrirPedido(d.id) });
     this.update();
   },

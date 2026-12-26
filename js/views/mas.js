@@ -12,11 +12,11 @@ import { esc, money, money0, fmtNum, pct, fmtFecha, todayIso, toLocalIso, MESES_
 import { ic } from '../icons.js';
 import { htmlInsumos, accionesInsumos } from './cocina.js';
 import { abrirRegistrarPago, textoSemanas } from './panel.js';
-import { cambiarRol, cerrarSesion } from '../app.js';
+import { cambiarRol, cerrarSesion, tabsDe, temaActual, ponerTema } from '../app.js';
 import { VERSION, FECHA_VERSION } from '../version.js';
 
 const sabor = p => (p?.sabor === 'nuez' ? 'nuez' : p?.sabor === 'canela' ? 'canela' : 'otro');
-const head = (titulo, sub = '', extra = '') => `<div class="page-head with-back"><a class="icon-btn" href="#mas" aria-label="Volver a Más">${ic('back')}</a><div><h1>${esc(titulo)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${extra}</div>`;
+const head = (titulo, sub = '', extra = '', volver = true) => `<div class="page-head${volver ? ' with-back' : ''}">${volver ? `<a class="icon-btn" href="#mas" aria-label="Volver a Más">${ic('back')}</a>` : ''}<div><h1>${esc(titulo)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>${extra}</div>`;
 const fmtCant = (n, u = '') => `${fmtNum(n, Math.abs(n) < 1 ? 3 : 2)}${u ? ` ${u}` : ''}`;
 // "1/70" o "0.5"
 const num = v => { const t = String(v ?? '').trim().replace(',', '.'); const m = t.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/); return m ? +m[1] / +m[2] : t === '' ? NaN : +t; };
@@ -54,6 +54,7 @@ export const vistaMas = {
   mount(el) {
     this.el = el;
     el.innerHTML = '<div class="page"><div class="page-head"><h1>Más</h1></div><div id="m-body"></div></div>';
+    bindSeg(el, (n, v) => { if (n === 'tema') ponerTema(v); });
     onAct(el, {
       salir: () => cerrarSesion(),
       impresora: () => abrirImpresora(),
@@ -70,11 +71,14 @@ export const vistaMas = {
   update() {
     const me = S.me;
     const roles = [me.admin && 'Administra', me.vende && 'Vende', me.cocina && 'Cocina'].filter(Boolean);
+    const enBarra = new Set(tabsDe(me).map(t => t[0])); // lo que ya está abajo no se repite aquí
     const items = [
+      (me.admin || me.vende) && !enBarra.has('ventas') && ['ventas', 'receipt', 'Ventas', 'Lo que has vendido'],
+      (me.admin || me.vende) && !enBarra.has('clientes') && ['clientes', 'store', 'Tiendas', 'A quién toca visitar, ruta y mapa'],
       me.admin && ['cocina', 'chef', 'Cocina', 'Pedidos por preparar, horneadas e insumos'],
       ['productos', 'tag', 'Productos, recetas y precios', me.admin ? 'Costos, recetas, menudeo y mayoreo' : 'Lista de precios'],
       (me.admin || me.cocina) && ['compras', 'cart', 'Compras', 'Ingredientes, empaque y otros gastos'],
-      (me.admin || me.cocina) && ['insumos', 'box', 'Insumos', 'Lo que hay en la cocina'],
+      (me.admin || me.cocina) && !enBarra.has('insumos') && ['insumos', 'box', 'Insumos', 'Lo que hay en la cocina'],
       me.admin && ['equipo', 'users', 'Equipo', 'Quién entra, qué ve y cómo se le paga'],
       me.admin && ['pagos', 'coins', 'Pagos de sueldos', 'Historial de pagos'],
       me.admin && ['ajustes', 'gear', 'Ajustes y respaldo', 'Porcentajes, importar y exportar'],
@@ -92,6 +96,7 @@ export const vistaMas = {
       <ul class="menu">${items.map(([href, icon, t, sub]) => `<li><a href="#${href}" class="row">${ic(icon, 'menu-ic')}<span class="row-main"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${ic('next', 'chev')}</a></li>`).join('')}
         <li><button type="button" class="row" data-act="guia">${ic('flag', 'menu-ic')}<span class="row-main"><b>Guía de primeros pasos</b><small>Lo básico de la app, en un minuto</small></span>${ic('next', 'chev')}</button></li>
         <li><button type="button" class="row" data-act="impresora">${ic('print', 'menu-ic')}<span class="row-main"><b>Impresora de tickets</b><small>Conectar e imprimir notas para la tienda</small></span>${ic('next', 'chev')}</button></li></ul>
+      <section class="card"><div class="fv-row"><span class="fv-label">Colores de la app</span>${seg('tema', [['auto', 'Como el teléfono'], ['light', 'Claro'], ['dark', 'Oscuro']], temaActual(), 'lleno')}</div></section>
       <p class="muted small center">La Morita, galletas caseras. Versión ${VERSION}, ${FECHA_VERSION}.</p>`;
   },
 };
@@ -389,7 +394,7 @@ function abrirCompra(c = {}) {
 export const vistaInsumos = {
   mount(el) {
     this.el = el;
-    el.innerHTML = `<div class="page">${head('Insumos')}<section class="card" id="in-body"></section></div>`;
+    el.innerHTML = `<div class="page">${head('Insumos', '', '', S.me.admin || !S.me.cocina)}<section class="card" id="in-body"></section></div>`;
     onAct(el, accionesInsumos);
     this.update();
   },

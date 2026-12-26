@@ -60,7 +60,7 @@ export const vistaVentas = {
     if (!lista.length) {
       cont.innerHTML = q.trim() ? empty('Sin resultados.', 'Prueba con otro nombre o quita el filtro.')
         : filtro !== 'todas' ? empty('Nada pendiente aquí.', 'Cuando haya ventas en este estado aparecerán en esta lista.')
-          : empty(`Sin ventas en ${anio}.`, 'Registra la primera con el botón +.', `<button class="btn primary" data-act="nueva">${ic('plus')} Nueva venta</button>`);
+          : empty(`Sin ventas en ${anio}.`, 'Anota la primera.', `<button class="btn primary" data-act="nueva">${ic('plus')} Nueva venta</button>`);
       return;
     }
     // agrupar por semana

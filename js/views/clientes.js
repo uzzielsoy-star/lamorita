@@ -1,4 +1,4 @@
-// Clientes: a quién toca resurtir, mapa, lista completa, ficha del cliente, alta/edición y selector para la venta.
+// Clientes: a quién toca resurtir, mapa, lista completa, ficha del cliente, y alta/edición. En pantalla se llaman Tiendas.
 import {
   S, TIPOS, ESTATUS, listaResurtir, statsClientes, cliMap, todosPedidos, guardarCliente, resumenItems, subscribe, porCobrar,
 } from '../store.js';
@@ -32,7 +32,7 @@ export const vistaClientes = {
     this.el = el;
     mapa = null;
     el.innerHTML = `<div class="page">
-      <div class="page-head"><h1>Clientes</h1><p class="sub" id="c-sub"></p></div>
+      <div class="page-head"><h1>Tiendas</h1><p class="sub" id="c-sub"></p></div>
       ${seg('modo', [['resurtir', `${ic('clock')} Resurtir`], ['ruta', `${ic('nav')} Ruta`], ['mapa', `${ic('map')} Mapa`], ['todos', `${ic('list')} Todos`]], modo, 'tabs3 tabs4')}
       <div id="c-tools" class="tools"></div>
       <div id="c-body"></div>
@@ -70,7 +70,7 @@ export const vistaClientes = {
         : modo === 'todos'
           ? `<label class="search">${ic('search')}<input id="c-q" type="search" placeholder="Buscar cliente" value="${esc(q)}" autocomplete="off"></label>
              <div class="tools-row"><label class="check mini"><input type="checkbox" id="c-inact"${inactivos ? ' checked' : ''}><span class="check-box">${ic('check')}</span><span>Ver inactivos</span></label>
-             <button class="btn soft sm" data-act="nuevo">${ic('plus')} Nuevo cliente</button></div>`
+             <button class="btn soft sm" data-act="nuevo">${ic('plus')} Nueva</button></div>`
           : '';
       if (modo !== 'mapa') mapa = null;
     }
@@ -319,7 +319,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
       <div class="field"><span class="field-label">Ubicación</span>
         <div class="geo-row"><input name="coords" value="${geo ? `${geo.lat}, ${geo.lng}` : ''}" placeholder="21.1250, -101.6860" inputmode="decimal">
         <button type="button" class="btn soft" data-act="aqui">${ic('locate')} Usar mi ubicación</button></div>
-        <span class="field-hint" id="geo-msg">Úsala estando en la tienda: así se elige sola al vender y aparece en el mapa.</span></div>
+        <span class="field-hint" id="geo-msg">Úsala estando en la tienda: así sale primero al vender y aparece en el mapa.</span></div>
       ${field('Correo', `<input name="correo" type="email" value="${esc(c.correo || '')}">`)}
       ${field('Notas', `<textarea name="notas" rows="2" maxlength="300">${esc(c.notas || '')}</textarea>`)}
       ${S.me.admin ? check('generico', 'Venta general', !!c.generico, 'Para ventas sueltas (menudeo o mayoreo general). No aparece en Resurtir.') : ''}
@@ -361,34 +361,4 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
       onSaved?.(id, { ...data, id });
     },
   });
-}
-
-// ---------------------------------------------------------------- selector de cliente (desde la venta)
-export function elegirCliente({ ubicacion = null, onPick }) {
-  const st = statsClientes();
-  let filtro = '';
-  const s = openSheet({
-    title: 'Elegir cliente', cls: 'tall',
-    body: `<label class="search">${ic('search')}<input type="search" placeholder="Buscar por nombre" autocomplete="off" autofocus></label>
-      <button class="btn soft block" data-act="nuevo">${ic('plus')} Cliente nuevo</button>
-      <ul class="list" id="pick-list"></ul>`,
-  });
-  function render() {
-    const t = norm(filtro).trim();
-    let xs = S.clientes.filter(c => c.activo !== false && (!t || norm(`${c.nombre} ${c.direccion}`).includes(t)));
-    const d = c => (ubicacion && tieneGeo(c) ? distancia(ubicacion, c) : null);
-    xs = xs.map(c => ({ c, d: d(c), u: st.get(c.id)?.ultimo?.fecha || '' }));
-    xs.sort((a, b) => (a.c.generico === b.c.generico ? 0 : a.c.generico ? -1 : 1)
-      || (a.d != null && b.d != null ? a.d - b.d : a.d != null ? -1 : b.d != null ? 1 : 0)
-      || b.u.localeCompare(a.u) || a.c.nombre.localeCompare(b.c.nombre));
-    s.body.querySelector('#pick-list').innerHTML = xs.map(({ c, d: dist, u }) => `<li><button class="row" data-act="pick" data-id="${esc(c.id)}">
-      <span class="row-main"><b>${esc(c.nombre)}</b><small>${[dist != null ? fmtDist(dist) : '', u ? `última compra ${hace(u)}` : (c.generico ? 'venta general' : 'sin compras'), TIPOS[c.tipoPrecio]?.toLowerCase()].filter(Boolean).map(esc).join(', ')}</small></span>
-      ${ic('next', 'chev')}</button></li>`).join('') || '<li class="muted pad">Nadie con ese nombre. Agrégalo como cliente nuevo.</li>';
-  }
-  s.body.querySelector('input').addEventListener('input', e => { filtro = e.target.value; render(); });
-  onAct(s.el, {
-    pick: d => { s.close(); onPick?.(d.id, cliMap().get(d.id)); },
-    nuevo: () => abrirFormCliente({ nombre: filtro }, { onSaved: (id, data) => { s.close(); onPick?.(id, data); } }),
-  });
-  render();
 }

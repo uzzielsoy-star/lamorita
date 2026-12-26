@@ -69,7 +69,10 @@ export function closeAllSheets({ history: conHistorial = true } = {}) {
 window.addEventListener('popstate', () => {
   if (ignorePops > 0) { ignorePops--; return; }
   const top = stack[stack.length - 1];
-  if (top) closeSheet(top, true);
+  if (!top) return;
+  // Una hoja con pasos regresa un paso en lugar de cerrarse.
+  if (top.onBack?.()) { try { history.pushState({ lmSheet: stack.length }, ''); } catch { /* el marco no deja */ } return; }
+  closeSheet(top, true);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && stack.length) stack[stack.length - 1].close();

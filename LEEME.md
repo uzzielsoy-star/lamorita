@@ -21,19 +21,25 @@ La primera vez que cada persona entra le sale una **guía de primeros pasos** se
 
 ## Qué hace cada quien
 
-- **Administra:** todo. Panel con reparto y comisiones, sueldos por pagar, compras, productos y recetas, equipo y ajustes.
-- **Vende:** registra ventas a su nombre, ve solo las suyas, sus clientes por resurtir y su pago en "Mi semana".
+- **Administra:** todo. Hoy, Cuentas con reparto y comisiones, sueldos por pagar, compras, productos y recetas, equipo y ajustes.
+- **Vende:** registra ventas a su nombre, ve solo las suyas, las tiendas que toca visitar y su pago en "Mi pago".
 - **Cocina:** ve los pedidos por preparar y los marca como listos, anota horneadas, compras e insumos, y ve su parte del sueldo.
+
+Abajo están las secciones y el botón Vender; arriba, en **Más**, están la cuenta, los productos, las compras, el equipo, la impresora y los ajustes.
+
+## Anotar una venta
+
+"Nueva venta" en el inicio o "Vender" en la barra. Un paso por pantalla: qué se llevan, para quién es, cómo paga y el resumen. En el resumen cada parte tiene "Cambiar", y nada se guarda hasta "Confirmar venta". Si sales a la mitad, el inicio ofrece seguirla. Toca el número de una galleta para escribir la cantidad o un precio especial. Desde una tienda conocida se abre el resumen con lo que llevó la última vez.
 
 ## Vendedores: solo comisión o sueldo + comisión
 
 En Más > Equipo, al marcar "Vende", eliges cómo se le paga: **Solo comisión** o **Sueldo + comisión** (sueldo fijo por semana, aunque no venda). La comisión es un % de la **ganancia** de lo que vende (venta menos costo de producto); la general es 28%, el 40% del 70%, como en tu hoja. Cada vendedor puede tener la suya. Los cambios cuentan **a partir de la fecha** que pongas: las semanas anteriores se quedan como estaban.
 
-Los pagos se registran por persona (o a todos juntos) y cada quien ve en "Mi semana" lo que lleva y lo que se le debe. Si después de pagar una semana se anota, se corrige o se borra una venta de esos días, la diferencia sale en "Sueldos por pagar" como **ajuste de la semana**; lo que se pagó de más se descuenta del siguiente pago. En el Panel, "¿Cuánto deja cada vendedor?" compara lo que vende contra lo que se le paga.
+Los pagos se registran por persona (o a todos juntos) y cada quien ve en "Mi pago" lo que lleva y lo que se le debe. Si después de pagar una semana se anota, se corrige o se borra una venta de esos días, la diferencia sale en "Sueldos por pagar" como **ajuste de la semana**; lo que se pagó de más se descuenta del siguiente pago. En Cuentas, "¿Cuánto deja cada vendedor?" compara lo que vende contra lo que se le paga.
 
 ## Ruta del día
 
-En Clientes > Ruta salen las tiendas que toca resurtir (o también las de "pronto"), ordenadas para dar la vuelta más corta desde donde estás. "Abrir en Google Maps" arma la ruta completa con todas las paradas (de 10 en 10). En cada parada: Vender, Llegar, Avisar por WhatsApp (mensaje ya escrito con lo que llevó la vez pasada) y "Hoy no" para quitarla del día. Las tiendas a las que ya les vendiste hoy salen como visitadas. Resurtir y Ruta toman en cuenta las visitas de todo el equipo: si a una tienda la surtió otra persona, el vendedor ve la fecha y qué llevó, pero no cuánto se cobró.
+En Tiendas > Ruta salen las tiendas que toca resurtir (o también las de "pronto"), ordenadas para dar la vuelta más corta desde donde estás. "Abrir en Google Maps" arma la ruta completa con todas las paradas (de 10 en 10). En cada parada: Vender, Llegar, Avisar por WhatsApp (mensaje ya escrito con lo que llevó la vez pasada) y "Hoy no" para quitarla del día. Las tiendas a las que ya les vendiste hoy salen como visitadas. Resurtir y Ruta toman en cuenta las visitas de todo el equipo: si a una tienda la surtió otra persona, el vendedor ve la fecha y qué llevó, pero no cuánto se cobró.
 
 ## Si se interrumpe una venta
 
@@ -53,7 +59,7 @@ Más > Impresora de tickets (cada teléfono guarda la suya). Tres formas:
 Arriba sale el logo de La Morita en blanco y negro. El administrador puede subir otro en la misma pantalla (mejor un logo oscuro sobre fondo blanco) y queda para todo el equipo; cada teléfono puede apagarlo. En iPhone ningún navegador permite Bluetooth; ahí solo funciona "Del sistema". En cada venta, el botón Imprimir saca el ticket (sin acentos, porque casi todas las térmicas los imprimen mal).
 
 ## La abuela y sus nietos
-- **¿Cómo nos fue?**: la semana pasada contada por la abuela, en pantallas tipo historia (toca a la derecha para avanzar, a la izquierda para regresar, deja el dedo para pausar). Sale sola una vez por semana al entrar; también está en Panel, Mi semana y Cocina.
+- **¿Cómo nos fue?**: la semana pasada contada por la abuela, en pantallas tipo historia (toca a la derecha para avanzar, a la izquierda para regresar, deja el dedo para pausar). Sale sola una vez por semana al entrar; también está en Hoy o Inicio, Cuentas, Mi pago y Cocina.
 - Cada quien ve lo suyo: el admin la venta, el reparto, lo más pedido y lo pendiente; el vendedor lo que vendió, su mejor tienda y lo que ganó; la cocina las tandas horneadas, los kilos que salieron, su parte y el plan de los próximos días. Al final se puede compartir por WhatsApp.
 - Avisos con la abuela al guardar una venta, una horneada, un cobro o una consignación; confeti cuando alcanzas la venta de la semana pasada o es la mejor semana del año.
 - Los números grandes cuentan hacia arriba. Si el teléfono tiene "reducir movimiento", no hay animaciones.
@@ -91,8 +97,8 @@ Arriba sale el logo de La Morita en blanco y negro. El administrador puede subir
 - `index.html`, `css/app.css`: pantalla y estilos.
 - `js/main.js`: arranque y aviso de versión nueva. `js/app.js`: pestañas, rutas y permisos. `js/store.js`: datos, reparto, comisiones, importar y respaldar.
 - `sw.js` y `js/version.js`: copia para abrir sin señal y número de versión.
-- `js/views/`: Ventas, venta y nota (`pedido.js`), Clientes y mapa, Panel y Mi semana, Cocina (horneadas e insumos), Más (productos, recetas, compras, equipo, pagos, ajustes).
+- `js/views/`: Ventas, venta y nota (`pedido.js`), Inicio (`inicio.js`), Tiendas y mapa (`clientes.js`), Cuentas y Mi pago (`panel.js`), Cocina (horneadas e insumos), Más (productos, recetas, compras, equipo, pagos, ajustes).
 - `js/backend-firebase.js`: conexión con Firebase. `js/config.js`: tu configuración.
 - `js/main-demo.js`, `js/datos-demo.js` y `js/backend-local.js`: solo para la vista previa, con personas, tiendas y ventas inventadas.
-- `vendor/`: Firebase 13.4, Leaflet 1.9.4 (mapa con OpenStreetMap) y la letra Nunito, incluidos para no depender de otros sitios.
+- `vendor/`: Firebase 13.4, Leaflet 1.9.4 (mapa con OpenStreetMap) y la letra Rubik, incluidos para no depender de otros sitios.
 - `firestore.rules`: quién puede leer y escribir qué.
