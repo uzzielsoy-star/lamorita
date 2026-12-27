@@ -36,8 +36,8 @@ function pasosDe(me) {
   if (me.admin || me.vende) {
     P.push({
       ic: 'plus', t: 'Registrar una venta',
-      p: 'Toca "Nueva venta" en tu inicio o "Vender" en la barra de abajo. Es un paso por pantalla.',
-      l: ['Toca las galletas que se llevan; el total se hace solo. Toca el número para escribir la cantidad o cambiar el precio.', 'Elige para quién es: la tienda donde estás sale primero.', 'Elige cómo paga, revisa el resumen y confirma. Nada se guarda antes.'],
+      p: 'Toca "Nueva venta" en tu inicio o "Vender" en la barra de abajo. Todo está en una pantalla, con lo más común ya puesto.',
+      l: ['Toca las galletas que se llevan; el total se hace solo. Toca el número para escribir la cantidad o cambiar el precio.', 'La tienda más cercana ya sale elegida. Si no es esa, toca "General" u otra.', 'Ya viene como venta en efectivo; cámbialo solo si es distinto, y guarda.'],
     });
     P.push({
       ic: 'receipt', t: 'Estatus y cobros',

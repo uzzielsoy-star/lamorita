@@ -117,7 +117,7 @@ export function ubicacionActual({ timeout = 9000 } = {}) {
     if (!('geolocation' in navigator)) return rej(new Error('Este teléfono no permite ubicación.'));
     try {
       navigator.geolocation.getCurrentPosition(
-        p => res({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy }),
+        p => res({ lat: p.coords.latitude, lng: p.coords.longitude, precision: p.coords.accuracy, ts: Date.now() }),
         e => rej(new Error(e.code === 1 ? 'No diste permiso de ubicación.' : 'No se pudo obtener tu ubicación.')),
         { enableHighAccuracy: true, timeout, maximumAge: 60000 },
       );

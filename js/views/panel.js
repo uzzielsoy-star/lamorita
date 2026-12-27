@@ -1,7 +1,7 @@
 // Cuentas (administración) y Mi pago (vendedores y cocina): ventas, reparto, comisiones, sueldos fijos y pagos.
 import {
   S, semanas, reparto, sumaReparto, porPagar, cuentaSemana, deudasSemana, estadoPagoSemana, todosPedidos, aniosConVentas, prodMap,
-  nombreCliente, nombrePersona, nombreCocina, porCobrar, registrarPago, statsClientes, pctCocina, pctComisionDe, pctComisionGeneral, eqMap, COCINA,
+  cliMap, nombreCliente, nombrePersona, nombreCocina, porCobrar, registrarPago, statsClientes, pctCocina, pctComisionDe, pctComisionGeneral, eqMap, COCINA,
 } from '../store.js';
 import { onAct, openSheet, toast, field, pill, seg, bindSeg } from '../ui.js';
 import { tarjetaHistoria } from './historias.js';
@@ -244,18 +244,19 @@ export const vistaPanel = {
     const porCli = new Map();
     for (const p of todosPedidos()) {
       if (p.estatus !== 'VENDIDO' || !dentro(p)) continue;
-      const x = porCli.get(p.clienteId) || { venta: 0, n: 0 };
+      const k = cliMap().get(p.clienteId)?.generico ? 'general' : p.clienteId; // las dos ventas sin nombre van juntas
+      const x = porCli.get(k) || { venta: 0, n: 0, ult: '' };
       x.venta += p.total; x.n++;
-      porCli.set(p.clienteId, x);
+      if (p.fecha > x.ult) x.ult = p.fecha;
+      porCli.set(k, x);
     }
-    const sc = statsClientes();
     const clis = [...porCli.entries()].sort((a, b) => b[1].venta - a[1].venta).slice(0, 8);
     const maxC = clis[0]?.[1].venta || 1;
     el.querySelector('#p-cli').innerHTML = `<h2>Mejores clientes, ${anio}</h2>
       ${clis.length ? `<div class="hbars">${clis.map(([id, x]) => `<div class="hbar">
-        <div class="hbar-t"><b>${esc(nombreCliente(id))}</b><span>${money0(x.venta)}</span></div>
+        <div class="hbar-t"><b>${id === 'general' ? 'General (sin nombre)' : esc(nombreCliente(id))}</b><span>${money0(x.venta)}</span></div>
         <div class="hbar-track"><i style="width:${Math.max(1, (x.venta / maxC) * 100)}%"></i></div>
-        <small>${x.n} ${x.n === 1 ? 'nota' : 'notas'}, última compra ${esc(hace(sc.get(id)?.ultimo?.fecha))}</small></div>`).join('')}</div>` : '<p class="muted">Sin ventas este año.</p>'}`;
+        <small>${x.n} ${x.n === 1 ? 'nota' : 'notas'}, última compra ${esc(hace(x.ult))}</small></div>`).join('')}</div>` : '<p class="muted">Sin ventas este año.</p>'}`;
 
     // --- tabla semanal (como tu hoja CALCULAR)
     const filas = Array.from({ length: n }, (_, i) => reparto(anio, n - i)).filter(q => q.venta > 0 || q.sueldosFijos > 0);

@@ -594,52 +594,70 @@ li.prep.hecho .row-main b { text-decoration: line-through; color: var(--ink-2); 
 .pal .ic { width: 19px; height: 19px; stroke-width: 3; }
 [aria-pressed=true] > .pal { background: var(--mora); border-color: var(--mora); color: var(--mora-ink); }
 
-/* ---------- venta por pasos */
+/* ---------- venta */
 .sheet { background: var(--bg); --in: var(--card); }
 .sheet-foot { background: var(--bg); border-top: 0; }
 .sheet .card { --in: var(--bg); }
 .sheet .stepper button { background: var(--caja2); }
 .venta .sheet { height: 100dvh; max-height: none; max-width: 520px; border-radius: 0; }
 .venta .sheet-head { display: none; }
-.venta .sheet-body { display: flex; flex-direction: column; gap: 14px; padding: 6px 18px 18px; }
+.venta .sheet-body { display: flex; flex-direction: column; gap: 10px; padding: 2px 18px 12px; }
 .venta .sheet-body > * { flex: none; margin: 0; }
-.venta .sheet-foot { padding: 10px 18px calc(18px + var(--safe-b)); gap: 10px; }
+.venta .sheet-foot { padding: 6px 18px calc(12px + var(--safe-b)); gap: 6px; }
+.venta.hecho .sheet-foot { gap: 10px; }
+.venta.hecho .billetes { margin-top: 8px; }
+.venta.hecho .billetes button { background: transparent; border: 2px solid currentColor; color: inherit; }
+.venta.hecho .billetes button[aria-pressed=true] { background: var(--mora-ink); color: var(--mora); }
 .venta h1 { font-size: 27px; line-height: 1.12; font-weight: 600; text-wrap: balance; }
-.venta-cab { flex: none; padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 8px; }
-.pasos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-top: 4px; }
-.pasos i { height: 8px; border-radius: 4px; background: var(--caja2); }
-.pasos i.on { background: var(--mora); }
+.venta-cab { flex: none; padding: calc(4px + env(safe-area-inset-top, 0px)) 18px 0; }
+.venta-cab .fila { flex-direction: row-reverse; }
 .alerta { color: var(--warn); font-weight: 500; }
 .fv-aviso { border-radius: 18px; font-size: 15.5px; font-weight: 400; }
 .fv-aviso .btn { background: var(--bg); }
-.mostrador { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile-g { position: relative; min-height: 146px; border-radius: 22px; background: var(--card); }
+.venta-cab h1 { font-size: 21px; }
+.v-sec h2 { font-size: 17px; font-weight: 600; }
+.v-sec .fila { gap: 10px; }
+.v-sec .fila small { flex: 1; }
+.v-sec .linkbtn { min-height: 40px; }
+.clis { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 0 18px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.clis::-webkit-scrollbar { display: none; }
+.cli { flex: none; max-width: 190px; min-height: 56px; border: 0; border-radius: 18px; background: var(--card); padding: 7px 16px; text-align: left; line-height: 1.2; }
+.cli b { display: block; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cli small { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.cli[aria-pressed=true] { background: var(--mora); color: var(--mora-ink); }
+.cli[aria-pressed=true] b { font-weight: 600; }
+.cli[aria-pressed=true] small { color: inherit; }
+.venta .seg button { padding: 0 2px; font-size: 15px; }
+.mostrador { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tile-g { position: relative; border-radius: 18px; background: var(--card); }
 .tile-g.hay { background: var(--mora); color: var(--mora-ink); }
-.tile-g > button:first-child { width: 100%; height: 100%; min-height: 146px; border: 0; border-radius: 22px; background: none; padding: 10px 14px 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; text-align: left; line-height: 1.2; }
-.tile-g > button:first-child svg { width: 60px; height: 60px; margin-bottom: auto; }
-.tile-g b { font-size: 18px; margin-top: 6px; overflow-wrap: anywhere; }
-.tile-g span { font-size: 16px; }
-.tile-g.hay > button:first-child { padding-right: 60px; }
-.tile-n { position: absolute; right: 6px; top: 2px; min-width: 52px; height: 52px; padding: 0 8px; border: 0; background: none; font-size: 40px; line-height: 1; font-weight: 700; text-align: right; }
-.tile-menos { position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--mora-ink); color: var(--mora); display: grid; place-items: center; }
-.card.sub { background: var(--caja2); display: grid; gap: 10px; }
-.card.sub .field { margin: 0; }
-.card.sub .seg button { font-size: 14.5px; padding: 0 1px; }
-.card.sub .fv-label { margin: 0; }
+.tile-g > button:first-child { width: 100%; height: 100%; min-height: 98px; border: 0; border-radius: 18px; background: none; padding: 8px 10px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; text-align: left; line-height: 1.15; }
+.tile-g > button:first-child svg { width: 34px; height: 34px; margin-bottom: auto; }
+.tile-g b { font-size: 15px; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
+.tile-g span { font-size: 14.5px; }
+.tile-n { position: absolute; right: 2px; top: 0; min-width: 48px; height: 46px; padding: 0 8px; border: 0; background: none; font-size: 30px; line-height: 1; font-weight: 700; text-align: right; }
+.tile-menos { position: absolute; right: 0; bottom: 0; width: 46px; height: 46px; border: 0; background: none; display: grid; place-items: center; }
+.tile-menos .ic { box-sizing: content-box; width: 18px; height: 18px; padding: 7px; border-radius: 50%; background: var(--mora-ink); color: var(--mora); }
+.tile-g.otras { background: none; box-shadow: inset 0 0 0 2px var(--line); }
+.tile-g.otras span { font-size: 13px; color: var(--ink-2); }
+@media (max-height: 780px) {
+  .tile-g > button:first-child { min-height: 76px; }
+  .tile-g > button:first-child svg { display: none; }
+  .cli { min-height: 50px; padding-block: 4px; }
+  .venta .seg button { min-height: 42px; }
+  .venta .sheet-body { gap: 8px; }
+}
+.v-fecha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.v-fecha input { min-height: 48px; border: 2px solid var(--borde); border-radius: 14px; background: var(--bg); padding: 0 12px; font-size: 16px; }
+.v-det { width: 100%; min-height: 44px; border: 0; background: none; padding: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; font-size: 15px; line-height: 1.25; color: var(--ink-2); }
+.v-det u { flex: none; color: var(--ink); font-weight: 500; text-underline-offset: 3px; }
+.v-res { flex: 1 0 100%; margin: 0; font-size: 15px; color: var(--ink-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.buscador .sheet { height: 88dvh; }
+.buscador .search { margin-bottom: 12px; }
 .billetes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .billetes button { min-height: 52px; border: 0; border-radius: 16px; background: var(--bg); font-size: 18px; font-weight: 600; }
 .billetes button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 .cambio { font-size: 32px; font-weight: 700; line-height: 1.1; }
-.venta .parte { padding: 6px 18px 14px; display: grid; gap: 3px; }
-.venta .parte > b { font-size: 17px; }
-.venta .parte small { font-size: 15px; }
-.venta .parte .field { margin: 6px 0 0; }
-.rl { width: 100%; border: 0; background: none; padding: 5px 0; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; text-align: left; }
-.rl b { font-weight: 500; }
-.rl small { display: block; color: var(--ink-2); }
-.rl > span:last-child { font-variant-numeric: tabular-nums; }
-.fila.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
-.fila.total b:last-child { font-size: 32px; font-weight: 700; line-height: 1.1; }
 .venta.hecho .sheet, .venta.hecho .sheet-foot { background: var(--mora); color: var(--mora-ink); }
 .venta.hecho .btn.sec { border-color: currentColor; color: inherit; }
 .venta.hecho .cta { background: var(--mora-ink); color: var(--mora); }

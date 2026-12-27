@@ -29,7 +29,9 @@ Abajo están las secciones y el botón Vender; arriba, en **Más**, están la cu
 
 ## Anotar una venta
 
-"Nueva venta" en el inicio o "Vender" en la barra. Un paso por pantalla: qué se llevan, para quién es, cómo paga y el resumen. En el resumen cada parte tiene "Cambiar", y nada se guarda hasta "Confirmar venta". Si sales a la mitad, el inicio ofrece seguirla. Toca el número de una galleta para escribir la cantidad o un precio especial. Desde una tienda conocida se abre el resumen con lo que llevó la última vez.
+"Nueva venta" en el inicio o "Vender" en la barra. Todo está en una pantalla con lo más común ya puesto: la tienda más cercana, su precio, venta y efectivo. Lo normal es tocar las galletas y guardar. Las tiendas salen en este orden: la más cercana, **General** (venta sin nombre) y las demás por cercanía. Sin ubicación queda elegido General. Toca el número de una galleta para escribir la cantidad o un precio especial. Si sales a la mitad, el inicio ofrece seguirla. Desde una tienda conocida se propone lo que llevó la última vez. Lo que queda a deber, a consignación o es pedido necesita nombre.
+
+General es uno solo en pantalla; por dentro se sigue guardando en "Menudeo general" o "Mayoreo general" según el precio, igual que en la hoja.
 
 ## Vendedores: solo comisión o sueldo + comisión
 

@@ -87,7 +87,8 @@ export const pendientes = () => Object.values(S.pend).reduce((a, b) => a + b, 0)
 export const prodMap = () => memoize('prodMap', () => new Map(S.productos.map(p => [p.id, p])));
 export const cliMap = () => memoize('cliMap', () => new Map(S.clientes.map(c => [c.id, c])));
 export const eqMap = () => memoize('eqMap', () => new Map(S.equipo.map(m => [m.id, m])));
-export const nombreCliente = id => cliMap().get(id)?.nombre || 'Cliente sin nombre';
+// Las ventas sin nombre se guardan en dos clientes (menudeo y mayoreo), como en la hoja; en pantalla es uno solo: General.
+export const nombreCliente = id => { const c = cliMap().get(id); return c?.generico ? 'General' : c?.nombre || 'Cliente sin nombre'; };
 export const nombreMiembro = id => eqMap().get(id)?.nombre || '—';
 export const primerNombre = id => nombreMiembro(id).split(' ')[0];
 export const productosActivos = () => S.productos.filter(p => p.activo !== false);

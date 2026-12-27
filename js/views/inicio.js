@@ -1,7 +1,7 @@
 // Inicio (Hoy para quien administra): botón para vender, cómo va el día, tiendas que tocan y lo pendiente.
 import { S, todosPedidos, listaResurtir, resumenItems, porCobrar, porPagar, bajoMinimo } from '../store.js';
 import { onAct } from '../ui.js';
-import { esc, money, money0, semanaActual, semanaDe, semanasDelAnio, todayIso, toLocalIso, diasDesde, distancia, fmtDist, tieneGeo, DIAS_LARGO, MESES_LARGO } from '../util.js';
+import { esc, money, money0, semanaActual, semanaDe, semanasDelAnio, todayIso, toLocalIso, diasDesde, distancia, fmtDist, tieneGeo, ubicacionActual, DIAS_LARGO, MESES_LARGO } from '../util.js';
 import { ic } from '../icons.js';
 import { abrirPedido, htmlNuevaVenta, accionesVenta } from './pedido.js';
 import { abrirCliente } from './clientes.js';
@@ -23,6 +23,8 @@ export const vistaInicio = {
       ver: x => abrirPedido(x.id),
     });
     this.update();
+    // Si ya se dio permiso, se busca la ubicación desde aquí: al tocar Nueva venta la tienda más cercana ya está lista.
+    navigator.permissions?.query({ name: 'geolocation' }).then(r => (r.state === 'granted' ? ubicacionActual() : null)).then(pos => { if (pos) S.miUbicacion = pos; }).catch(() => { /* sin ubicación */ });
   },
   update() {
     const el = this.el, me = S.me, hoy = todayIso(), w = semanaActual();
