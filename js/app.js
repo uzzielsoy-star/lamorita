@@ -2,7 +2,6 @@
 import { LOGO } from './logo.js';
 import { S, setBackend, startSync, stopSync, subscribe, listo, pendientes, onError, getBackend, ponerAlDia } from './store.js';
 import { mostrarGuia } from './views/guia.js';
-import { historiaAuto } from './views/historias.js';
 import { contarTodo } from './animaciones.js';
 import { mascota } from './mascota.js';
 import { closeAllSheets, toast } from './ui.js';
@@ -64,6 +63,7 @@ function route() {
   let r = location.hash.slice(1);
   if (!permitidas(S.me).has(r)) r = tabs[0][0];
   actual = r;
+  document.body.dataset.inicio = r === tabs[0][0] ? 'si' : 'no'; // ahí el saludo de la abuela ocupa el lugar del logo
   pintarTabs();
   const def = VISTAS[r];
   if (!listo()) {
@@ -80,7 +80,7 @@ function route() {
   def.v.mount(cont);
   window.scrollTo(0, 0);
   contarTodo(cont);
-  if (!guiaVista) { guiaVista = true; setTimeout(() => { if (!mostrarGuia()) historiaAuto(); }, 450); }
+  if (!guiaVista) { guiaVista = true; setTimeout(mostrarGuia, 450); }
 }
 let guiaVista = false;
 
@@ -90,12 +90,12 @@ function pintarTabs() {
   const tab = VISTAS[actual]?.tab;
   nav.hidden = false;
   nav.innerHTML = tabsDe(S.me).map(([k, l, i]) => (k === 'vender'
-    ? `<button type="button" class="tab vende" data-vender>${ic(i)}<span>${esc(l)}</span></button>`
+    ? `<button type="button" class="tab vende" data-vender><i>${ic(i)}</i><span>${esc(l)}</span></button>`
     : `<a href="#${k}" class="tab${k === tab ? ' on' : ''}"${k === tab ? ' aria-current="page"' : ''}>${ic(i)}<span>${esc(l)}</span></a>`)).join('');
   const yo = $('#yo'), nombre = (S.me.nombre || S.me.email || '').split(' ')[0];
   yo.hidden = false;
   yo.classList.toggle('on', tab === 'mas');
-  yo.innerHTML = `<i>${esc(nombre.slice(0, 1).toUpperCase())}</i><span>Más</span>`;
+  yo.innerHTML = `${ic('menu')}<i>${esc(nombre.slice(0, 1).toUpperCase())}</i><span>Más</span>`;
   yo.setAttribute('aria-label', `Más: cuenta de ${nombre}, productos, compras y ajustes`);
 }
 

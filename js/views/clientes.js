@@ -27,6 +27,9 @@ let inactivos = false;
 let mapa = null;
 let rutaIncl = lsGet('lm-ruta-incl', 'toca');
 
+// Desde el inicio y los avisos se puede llegar directo a la ruta.
+window.addEventListener('lm-ruta', () => { modo = 'ruta'; lsSet('lm-cli-modo', modo); });
+
 export const vistaClientes = {
   mount(el) {
     this.el = el;

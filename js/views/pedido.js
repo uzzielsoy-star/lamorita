@@ -46,16 +46,14 @@ const MODO_V13 = { efectivo: ['VENDIDO', 'EFECTIVO'], transferencia: ['VENDIDO',
 const piezas = n => `${n} ${n === 1 ? 'pieza' : 'piezas'}`;
 // "lamorita 100 g" → "100 g": en el mostrador ya se sabe que todas son lamorita
 const nomCorto = p => { const t = String(p?.nombre || 'Producto borrado').replace(/lamorita/ig, '').replace(/\s+/g, ' ').trim() || p.nombre; return t.charAt(0).toUpperCase() + t.slice(1); };
-const dibujo = p => {
-  const g = +p?.gramos || 0, k = g >= 1000 ? 1 : g >= 500 ? 0.82 : 0.62;
-  return `<svg viewBox="0 0 84 84" aria-hidden="true"><g transform="translate(0 84) scale(${k}) translate(0 -84)"><path d="M14 22l5-9 7 7 8-8 8 8 8-8 8 8 7-7 5 9 5 54c0 4-3 6-6 6H15c-3 0-6-2-6-6z" fill="var(--bolsa)"/><circle cx="42" cy="53" r="17" fill="${p?.sabor === 'nuez' ? '#b98a57' : '#e0a257'}"/><path d="M42 53c0-4 5-3 5 1s-7 6-10 2 1-12 7-11 9 7 7 12" fill="none" stroke="#4a2a14" stroke-width="2.6" stroke-linecap="round"/></g></svg>`;
-};
+const dibujo = p => `<svg viewBox="8 4 68 84" aria-hidden="true"><g><path d="M14 22l5-9 7 7 8-8 8 8 8-8 8 8 7-7 5 9 5 54c0 4-3 6-6 6H15c-3 0-6-2-6-6z" fill="var(--bolsa)"/><circle cx="42" cy="53" r="17" fill="${p?.sabor === 'nuez' ? '#b98a57' : '#e0a257'}"/><path d="M42 53c0-4 5-3 5 1s-7 6-10 2 1-12 7-11 9 7 7 12" fill="none" stroke="#4a2a14" stroke-width="2.6" stroke-linecap="round"/></g></svg>`;
+const pesos = n => (Number.isInteger(+n) ? money0(n) : money(n));
 
-// Botón "Nueva venta" del inicio. Si quedó una a medias, ofrece seguirla.
-export function htmlNuevaVenta() {
+// Si quedó una venta a medias, el inicio ofrece seguirla.
+export function htmlAMedias() {
   if (!S.me.vende && !S.me.admin) return '';
   const b = leerBorrador();
-  if (!b) return `<button type="button" class="cta" data-act="nuevaVenta">${ic('plus')} Nueva venta</button>`;
+  if (!b) return '';
   const pm = prodMap(), c = cliMap().get(b.clienteId);
   const lleva = (b.lineas || []).filter(l => l.cant > 0).map(l => `${l.cant} × ${nomCorto(pm.get(l.productoId))}`).join(', ');
   return `<section class="card media"><b>Dejaste una venta a medias</b><p class="muted">${esc([lleva, c ? `para ${nombreCliente(c.id)}` : ''].filter(Boolean).join(', '))}</p>
@@ -193,11 +191,16 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
     return '';
   }
 
-  const htmlTile = k => {
-    const l = st.lineas[k], p = pm.get(l.productoId), n = +l.cant || 0;
-    const nom = `${nomCorto(p)}, ${SABORES[p?.sabor] || ''}`;
-    return `<div class="tile-g${n ? ' hay' : ''}" data-k="${k}"><button type="button" data-act="mas" data-k="${k}" aria-label="Agregar ${esc(nom)}, ${money(l.precio)}">${dibujo(p)}<b>${esc(nomCorto(p))}</b><span>${money(l.precio)}</span></button>${n
-      ? `<button type="button" class="tile-n" data-act="linea" data-k="${k}" aria-label="${n} de ${esc(nom)}. Escribir cantidad o precio">${n}</button><button type="button" class="tile-menos" data-act="menos" data-k="${k}" aria-label="Quitar una de ${esc(nom)}">${ic('minus')}</button>` : ''}</div>`;
+  // Arriba la galleta que más se vende, con las cantidades de siempre a un toque; las demás en renglones.
+  const RAPIDAS = +pm.get(st.lineas[0]?.productoId)?.gramos > 100 ? [1, 2, 3, 5, 10] : [5, 10, 15, 20, 30];
+  const nomDe = l => pm.get(l.productoId)?.nombre || 'Producto borrado';
+  const botones = (k, n, nom) => `${n || k === 0 ? `<button type="button" class="redondo" data-act="menos" data-k="${k}" aria-label="Quitar una de ${esc(nom)}"${n ? '' : ' disabled'}>${ic('minus')}</button><button type="button" class="l-n" data-act="linea" data-k="${k}" aria-label="${n} de ${esc(nom)}. Escribir cantidad o precio">${n}</button>` : ''}<button type="button" class="redondo" data-act="mas" data-k="${k}" aria-label="Agregar una de ${esc(nom)}">${ic('plus')}</button>`;
+  const htmlLinea = k => {
+    const l = st.lineas[k], n = +l.cant || 0, nom = nomDe(l), x2 = st.lineas.some((y, i) => i !== k && y.productoId === l.productoId);
+    const precio = `${pesos(l.precio)}${l.manual ? ', especial' : ''}`;
+    if (k === 0) return `<section class="heroe" data-k="0"><div class="fila">${dibujo(pm.get(l.productoId))}<div><h2>${esc(nom)}</h2><p>${precio}${l.manual ? '' : ' cada una'}</p></div><span class="l-b">${botones(0, n, nom)}</span></div>
+      <div class="rapidas" role="group" aria-label="Cantidad de ${esc(nom)}">${RAPIDAS.map(c => `<button type="button" data-act="poner" data-n="${c}" aria-pressed="${n === c}">${c}</button>`).join('')}</div></section>`;
+    return `<div class="linea${n ? ' hay' : ''}" data-k="${k}"><button type="button" class="l-t" data-act="linea" data-k="${k}" aria-label="${esc(nom)}, ${precio}. Escribir cantidad o precio"><b>${esc(nom)}</b> <span>${precio}${x2 && n ? ', aparte' : ''}</span></button><span class="l-b">${botones(k, n, nom)}</span></div>`;
   };
   // Tiendas en orden de cercanía. Sin ubicación guardada (o sin permiso): por la compra más reciente.
   function porCercania() {
@@ -207,54 +210,45 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
       .sort((a, b) => (a.d === b.d ? 0 : a.d - b.d) || b.u.localeCompare(a.u));
   }
   const lejos = x => (x.d <= 150 ? 'Estás aquí' : Number.isFinite(x.d) ? `a ${fmtDist(x.d)}` : x.u ? hace(x.u) : 'nueva');
-  // La más cercana, luego General y después las demás por cercanía.
-  function htmlClientes() {
-    const xs = porCercania(), g = generico(), hayCerca = Number.isFinite(xs[0]?.d);
-    const chip = (id, nombre, sub, on) => `<button type="button" class="cli" data-act="pick" data-id="${esc(id)}" aria-pressed="${on}"><b>${esc(nombre)}</b><small>${esc(sub)}</small></button>`;
-    const cs = xs.map(x => chip(x.c.id, x.c.nombre, lejos(x), x.c.id === st.clienteId));
-    if (g) cs.splice(hayCerca ? 1 : 0, 0, chip(g.id, 'General', 'sin nombre', !!clienteActual()?.generico));
-    if (st.clienteId && !clienteActual()?.generico && !xs.some(x => x.c.id === st.clienteId)) cs.unshift(chip(st.clienteId, clienteActual()?.nombre || nombreCliente(st.clienteId), 'elegido', true));
-    return cs.join('');
-  }
-  const verElegido = () => { const caja = s.body.querySelector('.clis'), c = caja?.querySelector('[aria-pressed=true]'); if (c) caja.scrollLeft = c.offsetLeft - caja.offsetLeft - 18; };
-
-  const resumen = () => {
-    const n = cuantas(), cobro = COBROS.find(x => x[0] === st.pago)?.[1].toLowerCase() || '';
-    const que = st.estatus === 'VENDIDO' ? cobro : st.estatus === 'CANCELADO' ? 'cancelada' : `${st.estatus === 'POR ENTREGAR' ? 'pedido' : 'consignación'}, ${cobro}`;
-    return `${n ? `${piezas(n)} para ` : ''}${st.clienteId ? clienteActual()?.nombre && !clienteActual().generico ? clienteActual().nombre : nombreCliente(st.clienteId) : 'falta el cliente'}, ${que}`;
+  // Para quién es: ya viene la más cercana y se cambia con un toque.
+  const htmlPara = () => {
+    const c = clienteActual(), g = !!c?.generico, x = !g && st.clienteId ? porCercania().find(y => y.c.id === st.clienteId) : null;
+    const sub = buscandoGps ? 'Buscando la más cercana…' : !st.clienteId ? 'Toca para elegir' : g ? 'Venta sin nombre' : !x ? 'Elegido'
+      : !st.clienteTocado && Number.isFinite(x.d) ? `La más cercana${x.d <= 150 ? ', estás aquí' : `, a ${fmtDist(x.d)}`}` : lejos(x).replace(/^./, y => y.toUpperCase());
+    return `<button type="button" class="para" data-act="buscar"><span><b>${esc(!st.clienteId ? '¿Para quién?' : g ? 'General' : c?.nombre || nombreCliente(st.clienteId))}</b><small>${esc(sub)}</small></span><u>Cambiar</u></button>`;
   };
-  const pie = () => { const n = cuantas(); return `<p class="v-res">${esc(resumen())}</p><button type="button" class="cta${n ? ' dos' : ''}" data-act="guardar"${n ? '' : ' disabled'}>${n ? `<span>${editando ? 'Guardar cambios' : st.estatus === 'POR ENTREGAR' ? 'Guardar pedido' : st.estatus === 'CONSIGNACIÓN' ? 'Guardar consignación' : 'Guardar venta'}</span><span class="fv-tot">${money(total())}</span>` : 'Toca las galletas para agregarlas'}</button>`; };
+  // El precio cambia al tocarlo; el pago abre sus opciones (transferencia, a deber, pedido, consignación).
+  const modoVenta = () => {
+    const cobro = COBROS.find(x => x[0] === st.pago)?.[1] || 'Efectivo';
+    return { VENDIDO: cobro, CANCELADO: 'Cancelada', CONSIGNACIÓN: 'Consignación', 'POR ENTREGAR': `Pedido${st.entrega ? `, ${fmtFecha(st.entrega, { dow: true })}` : ''}` }[st.estatus] || cobro;
+  };
+  const htmlModo = () => `<div class="modo"><button type="button" class="ficha-b" data-act="tipo" aria-label="Precio de ${esc(TIPOS[st.tipo] || '')}. Tocar para cambiar">${esc(TIPOS[st.tipo] || 'Menudeo')}${ic('refresh')}</button><button type="button" class="ficha-b${st.estatus !== 'VENDIDO' || st.pago !== 'EFECTIVO' ? ' otro' : ''}" data-act="cobro" aria-label="${esc(modoVenta())}. Cambiar cómo paga o si es pedido o consignación">${esc(modoVenta())}${ic('down')}</button></div>`;
+
+  const pie = () => { const n = cuantas(); return `<button type="button" class="cta${n ? ' dos' : ''}" data-act="guardar"${n ? '' : ' disabled'}>${n ? `<span>${editando ? 'Guardar cambios' : st.estatus === 'POR ENTREGAR' ? 'Anotar pedido' : st.estatus === 'CONSIGNACIÓN' ? 'Anotar consignación' : 'Anotar venta'}</span><span class="fv-tot">${pesos(total())}</span>` : 'Toca cuántas se llevan'}</button>`; };
   const detalle = () => {
     const hoyMismo = st.fecha.slice(0, 10) === nowIso().slice(0, 10), mia = st.vendedorId === S.me.miembroId;
     return `<button type="button" class="v-det" data-act="detalles"><span>${mia ? 'Vendes tú' : st.vendedorId ? `Vende ${esc(nombreMiembro(st.vendedorId))}` : '<b class="alerta">Falta quién vende</b>'}, ${hoyMismo ? 'hoy' : esc(fmtFecha(st.fecha, { dow: true }))} ${esc(fmtFecha(st.fecha, { time: true }).split(', ')[1] || '')}${st.comentario ? `. ${esc(st.comentario)}` : ''}</span><u>${st.comentario ? 'Cambiar' : 'Cambiar o poner nota'}</u></button>`;
   };
 
   function render() {
-    const x = s.body.querySelector('.clis')?.scrollLeft;
     // Lo que no se ha vendido en 4 meses espera detrás de "Otras", para que todo quepa sin deslizar.
-    const sinUso = st.verTodas || st.lineas.filter(l => uso(l.productoId)).length < 3 ? [] : st.lineas.map((l, k) => (uso(l.productoId) || +l.cant ? -1 : k)).filter(k => k >= 0);
+    const sinUso = st.verTodas || st.lineas.filter(l => uso(l.productoId)).length < 3 ? [] : st.lineas.map((l, k) => (k === 0 || uso(l.productoId) || +l.cant ? -1 : k)).filter(k => k >= 0);
     const guardadas = new Set(sinUso.length > 1 ? sinUso : []);
-    cab.innerHTML = `<div class="fila"><button type="button" class="linkbtn" data-act="salir">Salir</button><h1>${editando ? `Editar nota ${folio(pedido.id)}` : 'Nueva venta'}</h1></div>`;
-    s.body.innerHTML = `${htmlAviso()}
-      <section class="v-sec"><div class="fila"><h2>Para</h2>${buscandoGps ? '<small class="muted" id="v-gps">Buscando la más cercana…</small>' : ''}<button type="button" class="linkbtn" data-act="buscar">Buscar o agregar</button></div><div class="clis">${htmlClientes()}</div></section>
-      ${seg('tipo', Object.entries(TIPOS), st.tipo, 'lleno')}
-      <div class="mostrador">${st.lineas.map((_, k) => (guardadas.has(k) ? '' : htmlTile(k))).join('') + (guardadas.size ? `<div class="tile-g otras"><button type="button" data-act="otras"><b>Otras ${guardadas.size}</b><span>de temporada o sin venta reciente</span></button></div>` : '') || '<p class="muted">No hay productos activos. Agrégalos en Más, Productos.</p>'}</div>
-      ${seg('estatus', editando ? [...ESTADOS, ['CANCELADO', 'Cancelada']] : ESTADOS, st.estatus, 'lleno')}
-      ${st.estatus === 'POR ENTREGAR' ? `<label class="v-fecha"><span>¿Para cuándo?</span><input type="date" name="entrega" value="${esc(st.entrega)}"></label>` : ''}
-      ${seg('pago', COBROS, st.pago, 'lleno')}
+    cab.innerHTML = `<div class="fila"><h1>${editando ? `Editar nota ${folio(pedido.id)}` : 'Nueva venta'}</h1><button type="button" class="cerrar" data-act="salir" aria-label="Salir">${ic('x')}</button></div>`;
+    s.body.innerHTML = `${htmlAviso()}${htmlPara()}${htmlModo()}
+      ${st.lineas.length ? `${htmlLinea(0)}<div class="lineas">${st.lineas.map((_, k) => (!k || guardadas.has(k) ? '' : htmlLinea(k))).join('')}${guardadas.size ? `<button type="button" class="linea otras" data-act="otras"><span>Otras ${guardadas.size}, sin venta reciente</span>${ic('down')}</button>` : ''}</div>` : '<p class="muted">No hay productos activos. Agrégalos en Más, Productos.</p>'}
       ${detalle()}`;
     s.setFoot(pie());
-    if (x === undefined) verElegido(); else s.body.querySelector('.clis').scrollLeft = x;
   }
-  const pintarTile = k => {
-    const viejo = s.body.querySelector(`.tile-g[data-k="${k}"]`), foco = document.activeElement?.closest('.tile-g') === viejo ? document.activeElement?.dataset.act : null;
+  const pintarLinea = k => {
+    const viejo = s.body.querySelector(`.heroe[data-k="${k}"], .linea[data-k="${k}"]`), a = document.activeElement, foco = a && viejo?.contains(a) ? `[data-act="${a.dataset.act}"]${a.dataset.n ? `[data-n="${a.dataset.n}"]` : ''}` : '';
     if (!viejo) { render(); return; }
-    viejo.outerHTML = htmlTile(k);
-    const nuevo = s.body.querySelector(`.tile-g[data-k="${k}"]`);
-    if (foco) (nuevo.querySelector(`[data-act="${foco}"]`) || nuevo.querySelector('button')).focus({ preventScroll: true });
+    viejo.outerHTML = htmlLinea(k);
+    const nuevo = s.body.querySelector(`.heroe[data-k="${k}"], .linea[data-k="${k}"]`);
+    if (foco) (nuevo.querySelector(`${foco}:not(:disabled)`) || nuevo.querySelector('[data-act=mas]')).focus({ preventScroll: true });
     s.setFoot(pie());
   };
-  const sumar = (k, d) => { const l = st.lineas[k]; l.cant = Math.max(0, (+l.cant || 0) + d); pintarTile(k); anotar(); };
+  const sumar = (k, d) => { const l = st.lineas[k]; l.cant = Math.max(0, (+l.cant || 0) + d); pintarLinea(k); anotar(); };
 
   function cambiarTipo(t) {
     st.tipo = t;
@@ -289,11 +283,16 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
   // Todas las tiendas, con buscador, para la que no está a la mano o es nueva.
   function abrirBuscador(alerta = '') {
     let busca = '';
+    const fila = (c, sub, on) => `<button type="button" class="opcion${on ? ' acento' : ''}" data-act="elige" data-id="${esc(c.id)}"><span><b>${esc(c.nombre)}</b><small>${esc(sub)}</small></span></button>`;
     const lista = () => {
       const t = norm(busca).trim(), xs = porCercania().filter(({ c }) => !t || norm(`${c.nombre} ${c.direccion || ''}`).includes(t));
+      const filas = xs.slice(0, 60).map(x => fila(x.c, [Number.isFinite(x.d) ? lejos(x) : '', x.u ? `compró ${hace(x.u)}` : 'primera compra'].filter(Boolean).join(', ').replace(/^./, y => y.toUpperCase()), x.c.id === st.clienteId));
+      // Primero la más cercana, luego General y después las demás por cercanía.
+      const g = generico();
+      if (g && (!t || 'general'.includes(t))) filas.splice(!t && Number.isFinite(xs[0]?.d) ? 1 : 0, 0, fila({ id: g.id, nombre: 'General' }, 'Venta sin nombre', !!clienteActual()?.generico));
       const exacto = S.clientes.some(c => norm(c.nombre).trim() === t);
       return `${t && !exacto ? `<button type="button" class="opcion acento" data-act="agregar"><span><b>Agregar a ${esc(busca.trim())}</b><small>Queda guardado para la próxima</small></span></button>` : ''}
-        ${xs.slice(0, 60).map(x => `<button type="button" class="opcion${x.c.id === st.clienteId ? ' acento' : ''}" data-act="elige" data-id="${esc(x.c.id)}"><span><b>${esc(x.c.nombre)}</b><small>${esc([Number.isFinite(x.d) ? lejos(x) : '', x.u ? `compró ${hace(x.u)}` : 'primera compra'].filter(Boolean).join(', ').replace(/^./, y => y.toUpperCase()))}</small></span></button>`).join('')}
+        ${filas.join('')}
         <button type="button" class="linkbtn" data-act="completo">Cliente nuevo con dirección y WhatsApp</button>`;
     };
     const e = openSheet({
@@ -301,7 +300,7 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
       body: `${alerta ? `<p class="alerta">${esc(alerta)}</p>` : ''}<label class="search">${ic('search')}<input type="search" name="busca" placeholder="Busca o escribe un nombre" autocomplete="off" aria-label="Nombre de quien compra"></label><div class="opciones" id="gente">${lista()}</div>`,
     });
     e.body.addEventListener('input', ev => { if (ev.target.name === 'busca') { busca = ev.target.value; e.body.querySelector('#gente').innerHTML = lista(); } });
-    const listo = (id, obj) => { e.close(); ponerCliente(id, obj); verElegido(); };
+    const listo = (id, obj) => { e.close(); ponerCliente(id, obj); };
     onAct(e.el, {
       elige: d => listo(d.id),
       agregar: () => {
@@ -328,7 +327,7 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
       if (precio.value !== '' && +precio.value >= 0) { l.precio = round2(+precio.value); l.manual = l.precio !== precioDe(p, l.tipo || st.tipo); }
       e.close();
       anotar();
-      pintarTile(k);
+      pintarLinea(k);
     };
     e.el.querySelector('[data-ok]').onclick = ok;
     e.el.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ok(); });
@@ -353,31 +352,41 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
     };
   }
 
-  bindSeg(s.body, (name, val) => {
-    if (name === 'tipo') {
-      cambiarTipo(val);
-      st.tipoTocado = true;
-      if (clienteActual()?.generico) { st.clienteId = generico()?.id || st.clienteId; st.clienteObj = null; }
-    } else if (name === 'estatus') st.estatus = val;
-    else if (name === 'pago') st.pago = val;
-    anotar();
-    const y = s.body.scrollTop;
-    render();
-    s.body.scrollTop = y;
-    s.body.querySelector(`[data-seg="${name}"] [aria-checked=true]`)?.focus({ preventScroll: true });
-  });
-  s.body.addEventListener('input', e => { if (e.target.name === 'entrega') { st.entrega = e.target.value; anotar(); } });
+  const repintar = () => { anotar(); const y = s.body.scrollTop; render(); s.body.scrollTop = y; };
+  // Cómo paga y si se queda en pedido o consignación. Lo normal (venta en efectivo) no pasa por aquí.
+  function abrirCobro() {
+    const html = () => `<p class="fv-label">¿Cómo paga?</p>${seg('pago', COBROS, st.pago, 'lleno')}
+      <p class="fv-label">¿Qué es?</p>${seg('estatus', editando ? [...ESTADOS, ['CANCELADO', 'Cancelada']] : ESTADOS, st.estatus, 'lleno')}
+      ${st.estatus === 'POR ENTREGAR' ? `<label class="v-fecha"><span>¿Para cuándo?</span><input type="date" name="entrega" value="${esc(st.entrega)}"></label>` : st.estatus === 'CONSIGNACIÓN' ? '<p class="muted small">Se cobra cuando la liquides.</p>' : ''}`;
+    const e = openSheet({ title: 'Pago y tipo de venta', cls: 'dialog cobro', body: html(), foot: '<button class="btn primary block big" data-close>Listo</button>' });
+    bindSeg(e.body, (name, val) => {
+      if (name === 'estatus') st.estatus = val; else st.pago = val;
+      e.body.innerHTML = html();
+      e.body.querySelector(`[data-seg="${name}"] [aria-checked=true]`)?.focus({ preventScroll: true });
+      repintar();
+    });
+    e.body.addEventListener('input', ev => { if (ev.target.name === 'entrega') { st.entrega = ev.target.value; repintar(); } });
+  }
   onAct(s.el, {
     salir: () => s.close(),
     mas: d => sumar(+d.k, 1),
     menos: d => sumar(+d.k, -1),
     linea: d => editarLinea(+d.k),
-    pick: d => ponerCliente(d.id),
+    // Tocar otra vez la misma cantidad la quita.
+    poner: d => { const l = st.lineas[0]; sumar(0, (+l.cant === +d.n ? 0 : +d.n) - (+l.cant || 0)); },
+    tipo: () => {
+      cambiarTipo(st.tipo === 'MAYOREO' ? 'MENUDEO' : 'MAYOREO');
+      st.tipoTocado = true;
+      if (clienteActual()?.generico) { st.clienteId = generico()?.id || st.clienteId; st.clienteObj = null; }
+      repintar();
+      s.body.querySelector('[data-act=tipo]')?.focus({ preventScroll: true });
+    },
+    cobro: () => abrirCobro(),
     otras: () => { st.verTodas = true; const y = s.body.scrollTop; render(); s.body.scrollTop = y; },
     buscar: () => abrirBuscador(),
     detalles: () => detalles(),
-    recuperar: () => { recuperar(pendiente); render(); verElegido(); },
-    deCero: () => { lsDel(claveB); recuperada = false; Object.assign(st, inicial(), { tocada: false, tipoTocado: false }); empezar(); render(); verElegido(); },
+    recuperar: () => { recuperar(pendiente); render(); },
+    deCero: () => { lsDel(claveB); recuperada = false; Object.assign(st, inicial(), { tocada: false, tipoTocado: false }); empezar(); render(); },
     guardar: () => guardar(),
     otra: () => { s.close(); setTimeout(() => abrirFormPedido(), 240); },
     terminar: () => s.close(),
@@ -457,9 +466,8 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
   if (reciente) { st.gps = reciente; if (!editando) elegirCercana(); } // la de hace un momento, mientras llega la nueva
   buscandoGps = !editando && !st.gps && !st.clienteTocado;
   render();
-  verElegido();
   if (!editando) {
-    const pintar = () => { buscandoGps = false; if (s.el.isConnected && !guardada) { const y = s.body.scrollTop; render(); s.body.scrollTop = y; verElegido(); } };
+    const pintar = () => { buscandoGps = false; if (s.el.isConnected && !guardada) { const y = s.body.scrollTop; render(); s.body.scrollTop = y; } };
     ubicacionActual().then(pos => {
       S.miUbicacion = pos;
       st.gps = pos;

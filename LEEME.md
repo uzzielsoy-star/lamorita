@@ -25,11 +25,14 @@ La primera vez que cada persona entra le sale una **guía de primeros pasos** se
 - **Vende:** registra ventas a su nombre, ve solo las suyas, las tiendas que toca visitar y su pago en "Mi pago".
 - **Cocina:** ve los pedidos por preparar y los marca como listos, anota horneadas, compras e insumos, y ve su parte del sueldo.
 
-Abajo están las secciones y el botón Vender; arriba, en **Más**, están la cuenta, los productos, las compras, el equipo, la impresora y los ajustes.
+Abajo están las secciones y el botón Vender; arriba, en **Más** (las tres rayitas), están la cuenta, los productos, las compras, el equipo, la impresora y los ajustes.
 
 ## Anotar una venta
 
-"Nueva venta" en el inicio o "Vender" en la barra. Todo está en una pantalla con lo más común ya puesto: la tienda más cercana, su precio, venta y efectivo. Lo normal es tocar las galletas y guardar. Las tiendas salen en este orden: la más cercana, **General** (venta sin nombre) y las demás por cercanía. Sin ubicación queda elegido General. Toca el número de una galleta para escribir la cantidad o un precio especial. Si sales a la mitad, el inicio ofrece seguirla. Desde una tienda conocida se propone lo que llevó la última vez. Lo que queda a deber, a consignación o es pedido necesita nombre.
+Botón "Vender" al centro de la barra. Todo está en una pantalla con lo más común ya puesto: la tienda más cercana, su precio y venta en efectivo. Lo normal es tocar cuántas bolsas (5, 10, 15, 20 o 30) y "Anotar venta". Arriba sale la galleta que más se vende y abajo las demás. Toca el número para escribir otra cantidad o un precio especial. "Cambiar" abre las tiendas en este orden: la más cercana, **General** (venta sin nombre) y las demás por cercanía. "Mayoreo" cambia el precio al tocarlo; "Efectivo" abre transferencia, a deber, pedido y consignación. Si sales a la mitad, el inicio ofrece seguirla. Desde una tienda conocida se propone lo que llevó la última vez. Lo que queda a deber, a consignación o es pedido necesita nombre.
+
+### Avisos de la abuela
+Está junto al nombre, en el inicio de cada quien. El número son avisos que no se han visto; al tocarla salen el resumen de la semana, los pedidos por entregar o preparar, lo atrasado por cobrar, las tiendas que tocan, los insumos en el mínimo y los sueldos. Se ven al abrir la app: no llegan como notificación al teléfono.
 
 General es uno solo en pantalla; por dentro se sigue guardando en "Menudeo general" o "Mayoreo general" según el precio, igual que en la hoja.
 

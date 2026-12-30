@@ -210,19 +210,18 @@ export function abrirHistoria({ w = semanaHistoria() } = {}) {
   raf = requestAnimationFrame(tick);
 }
 
-// Sale sola una vez por semana, al entrar (después de la guía).
-export function historiaAuto() {
-  const me = S.me;
-  if (!me) return false;
-  const w = semanaHistoria();
-  const hoy = semanaActual(), pasada = anterior(hoy);
-  if (S.mode !== 'demo' && (w.anio !== pasada.anio || w.sem !== pasada.sem)) return false;
-  if (lsGet(claveVista(me, w))) return false;
-  abrirHistoria({ w });
-  return true;
+// Lo que la abuela dice de la semana en sus avisos. Es nuevo mientras no se haya abierto.
+export function resumenSemana() {
+  const me = S.me, w = semanaHistoria(), r = reparto(w.anio, w.sem), p = anterior(semanaActual());
+  const num = me.admin ? r.venta : me.vende ? r.personas[me.miembroId]?.venta || 0 : 0;
+  const rec = me.admin && esRecord(w, r.venta, 'venta');
+  return {
+    id: `sem-${w.anio}-${w.sem}`, nuevo: w.anio === p.anio && w.sem === p.sem && !lsGet(claveVista(me, w)),
+    num: num > 0 ? money0(num) : '', txt: `${fmtRango(w.anio, w.sem)}.${rec ? ' Es la mejor semana del año.' : num > 0 && !me.admin ? ' Es lo que vendiste tú.' : ''}`,
+  };
 }
 
-// Tarjeta para abrirla cuando quieran (Inicio, Cuentas, Mi pago, Cocina).
+// Tarjeta para abrirla cuando quieran (Cuentas y Mi pago). En el inicio la da la abuela en sus avisos.
 export function tarjetaHistoria() {
   const w = semanaHistoria();
   const vista = S.me && lsGet(claveVista(S.me, w));

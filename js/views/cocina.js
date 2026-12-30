@@ -6,9 +6,9 @@ import {
 import { onAct, openSheet, toast, field, pill, empty, confirmar, seg, bindSeg } from '../ui.js';
 import { esc, fmtNum, fmtFecha, todayIso, semanaDe, semanaActual, hace, money, waLink } from '../util.js';
 import { ic } from '../icons.js';
-import { abrirPedido, htmlNuevaVenta, accionesVenta } from './pedido.js';
+import { abrirPedido, htmlAMedias, accionesVenta } from './pedido.js';
 import { celebrar } from '../animaciones.js';
-import { tarjetaHistoria } from './historias.js';
+import { htmlAbuela, abrirAvisos } from './avisos.js';
 
 const sabor = p => (p?.sabor === 'nuez' ? 'nuez' : p?.sabor === 'canela' ? 'canela' : 'otro');
 const saborReceta = r => (/nuez/i.test(r?.nombre || '') ? 'nuez' : /canela/i.test(r?.nombre || '') ? 'canela' : 'otro');
@@ -19,14 +19,13 @@ export const vistaCocina = {
   mount(el, { titulo = 'Cocina' } = {}) {
     this.el = el;
     el.innerHTML = `<div class="page">
-      <div class="page-head"><h1>${esc(titulo)}</h1><p class="sub" id="k-sub"></p></div>
+      ${S.me?.cocina && !S.me.admin ? '<div id="k-abue"></div><p id="k-sub" hidden></p>' : `<div class="page-head"><h1>${esc(titulo)}</h1><p class="sub" id="k-sub"></p></div>`}
       <div id="k-venta"></div>
       <section class="card" id="k-prep"></section>
       <section class="card" id="k-plan"></section>
       <section class="card" id="k-horn"></section>
       <section class="card" id="k-inv" hidden></section>
       <section class="card" id="k-ins"></section>
-      ${S.me?.cocina ? tarjetaHistoria() : ''}
     </div>`;
     onAct(el, {
       listo: d => { const p = todosPedidos().find(x => x.id === d.id); if (p) togglePreparado(p); },
@@ -36,6 +35,7 @@ export const vistaCocina = {
         const h = S.produccion.find(x => x.id === d.id);
         if (h && await confirmar({ titulo: 'Borrar horneada', texto: 'Se quita del registro y los insumos que restó regresan al inventario.', ok: 'Borrar', peligro: true })) borrarHorneada(h);
       },
+      avisos: () => abrirAvisos(() => this.update()),
       ...accionesInsumos,
       ...accionesVenta(() => this.update()),
     });
@@ -44,7 +44,7 @@ export const vistaCocina = {
   update() {
     const el = this.el;
     const pm = prodMap();
-    if (S.me.cocina && !S.me.admin) el.querySelector('#k-venta').innerHTML = htmlNuevaVenta(); // su inicio es esta pantalla
+    if (el.querySelector('#k-abue')) { el.querySelector('#k-abue').innerHTML = htmlAbuela(); el.querySelector('#k-venta').innerHTML = htmlAMedias(); } // su inicio es esta pantalla
     // --- por preparar
     const porEntregar = todosPedidos().filter(p => p.estatus === 'POR ENTREGAR').sort((a, b) => (a.entrega || '9999').localeCompare(b.entrega || '9999') || a.fecha.localeCompare(b.fecha));
     const falta = porEntregar.filter(p => !p.preparado);

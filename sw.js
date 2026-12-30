@@ -2,7 +2,7 @@
 // Siempre se abre la copia guardada. Cuando hay una versión nueva se baja completa por detrás y se usa la siguiente vez
 // que se abre (o al tocar "Actualizar"). Por eso, si cambias cualquier archivo, sube el número aquí y en js/version.js:
 // si no, los teléfonos se quedan con la versión anterior.
-const VERSION = 14;
+const VERSION = 15;
 const CACHE = `lamorita-v${VERSION}`;
 const BASICO = [
   './',
@@ -27,6 +27,7 @@ const BASICO = [
   './js/ui.js',
   './js/util.js',
   './js/version.js',
+  './js/views/avisos.js',
   './js/views/clientes.js',
   './js/views/cocina.js',
   './js/views/guia.js',
