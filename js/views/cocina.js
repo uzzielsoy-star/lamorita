@@ -18,14 +18,16 @@ const textoTandas = n => `${fmtNum(n, 2)} ${n === 1 ? 'tanda' : 'tandas'}`;
 export const vistaCocina = {
   mount(el, { titulo = 'Cocina' } = {}) {
     this.el = el;
-    el.innerHTML = `<div class="page">
+    el.innerHTML = `<div class="page ancha">
       ${S.me?.cocina && !S.me.admin ? '<div id="k-abue"></div><p id="k-sub" hidden></p>' : `<div class="page-head"><h1>${esc(titulo)}</h1><p class="sub" id="k-sub"></p></div>`}
       <div id="k-venta"></div>
+      <div class="muro">
       <section class="card" id="k-prep"></section>
       <section class="card" id="k-plan"></section>
       <section class="card" id="k-horn"></section>
       <section class="card" id="k-inv" hidden></section>
       <section class="card" id="k-ins"></section>
+      </div>
     </div>`;
     onAct(el, {
       listo: d => { const p = todosPedidos().find(x => x.id === d.id); if (p) togglePreparado(p); },

@@ -19,7 +19,7 @@ function llevo(items) {
 export const vistaInicio = {
   mount(el) {
     this.el = el;
-    el.innerHTML = '<div class="page"><div id="i-abue"></div><div id="i-venta"></div><div id="i-dia"></div><div id="i-tiendas"></div><div id="i-pend"></div><div id="i-cocina"></div></div>';
+    el.innerHTML = '<div class="page ancha"><div id="i-abue"></div><div class="cols"><div><div id="i-venta"></div><div id="i-dia"></div><div id="i-tiendas"></div></div><div><div id="i-pend"></div><div id="i-ult"></div><div id="i-cocina"></div></div></div></div>';
     this.abue = this.venta = null;
     onAct(el, {
       ...accionesVenta(() => this.update()),
@@ -58,6 +58,10 @@ export const vistaInicio = {
     const lim = manana();
     const pend = mias.filter(p => (p.estatus === 'POR ENTREGAR' && (!p.entrega || p.entrega <= lim)) || (porCobrar(p) && atrasada(p)));
     el.querySelector('#i-pend').innerHTML = pend.length ? `<div class="fila tit"><h2>Pendiente</h2>${pend.length > 4 ? '<a class="linkbtn mora" href="#ventas">Ver ventas</a>' : ''}</div><ul class="list">${pend.slice(0, 4).map(filaVenta).join('')}</ul>` : '';
+
+    // Solo se ve en pantallas grandes, donde hay lugar.
+    const ya = new Set(pend.slice(0, 4).map(p => p.id)), ult = mias.filter(p => p.estatus !== 'CANCELADO' && !ya.has(p.id)).slice(0, 5);
+    el.querySelector('#i-ult').innerHTML = ult.length ? `<div class="fila tit"><h2>Últimas ventas</h2><a class="linkbtn mora" href="#ventas">Ver todas</a></div><ul class="list">${ult.map(filaVenta).join('')}</ul>` : '';
 
     const prep = todosPedidos().filter(p => p.estatus === 'POR ENTREGAR' && !p.preparado).length;
     el.querySelector('#i-cocina').innerHTML = me.admin ? `<a class="fila-link" href="#cocina"><span><b>Cocina</b> ${prep ? `${prep} ${prep === 1 ? 'pedido' : 'pedidos'} por preparar` : 'sin pedidos por preparar'}</span>${ic('next', 'chev')}</a>` : '';

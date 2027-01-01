@@ -103,7 +103,7 @@ export function abrirFormPedido({ pedido = null, clienteId = null, seguir = fals
     x.lineas.sort((a, b) => uso(b.productoId) - uso(a.productoId) || orden(a.productoId) - orden(b.productoId));
     return x;
   };
-  const st = { ...inicial(), gps: null, tocada: false };
+  const st = { ...inicial(), gps: null, tocada: false, verTodas: matchMedia('(min-width: 900px) and (min-height: 560px)').matches };
   let guardada = false, da = 0, deSiempre = '', buscandoGps = false;
   const enVenta = () => st.lineas.filter(l => +l.cant > 0);
   const hayAlgo = () => enVenta().length > 0 || !!st.comentario;

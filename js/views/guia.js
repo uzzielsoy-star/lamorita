@@ -14,7 +14,7 @@ function pasosDe(me) {
   P.push({
     masc: ['abuela', { pose: 'plato', expr: 'platicando' }], ic: 'store', t: `¡Hola${nombre ? `, ${nombre}` : ''}!`,
     p: 'Esta es la app de La Morita para registrar ventas, visitar tiendas y llevar la cocina. Te enseñamos lo básico en un minuto.',
-    l: ['Abajo están las secciones; toca una para cambiar.', 'La abuela, junto a tu nombre, te avisa lo que falta y te cuenta cómo les fue en la semana.', 'Arriba, en "Más" (las tres rayitas), están tu cuenta, los productos, la impresora y esta guía.', 'Lo que guardas le llega al resto del equipo.'],
+    l: ['Abajo están las secciones (a la izquierda, en tablet y computadora); toca una para cambiar.', 'La abuela, junto a tu nombre, te avisa lo que falta y te cuenta cómo les fue en la semana.', 'En "Más" (las tres rayitas) están tu cuenta, los productos, la impresora y esta guía.', 'Lo que guardas le llega al resto del equipo.'],
   });
   if (cocinaSola) {
     P.push({
@@ -36,7 +36,7 @@ function pasosDe(me) {
   if (me.admin || me.vende) {
     P.push({
       ic: 'plus', t: 'Registrar una venta',
-      p: 'Toca el botón morado "Vender" en la barra de abajo. Todo está en una pantalla, con lo más común ya puesto.',
+      p: 'Toca el botón morado "Vender". Todo está en una pantalla, con lo más común ya puesto.',
       l: ['Toca cuántas bolsas se llevan: 5, 10, 15, 20 o 30. Para otra cantidad o un precio especial, toca el número.', 'La tienda más cercana ya sale elegida. Si no es esa, toca "Cambiar".', 'Ya viene en efectivo. Toca "Efectivo" si es transferencia, a deber, pedido o consignación.'],
     });
     P.push({

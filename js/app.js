@@ -86,7 +86,8 @@ let guiaVista = false;
 
 function pintarTabs() {
   const nav = $('#tabs');
-  if (!S.me) { nav.hidden = true; return; }
+  if (!S.me) { nav.hidden = true; delete document.body.dataset.menu; return; }
+  document.body.dataset.menu = 'si'; // en tablet y computadora las secciones van a la izquierda
   const tab = VISTAS[actual]?.tab;
   nav.hidden = false;
   nav.innerHTML = tabsDe(S.me).map(([k, l, i]) => (k === 'vender'
@@ -123,6 +124,7 @@ function pantalla(html) {
   S.me = null;
   stopSync();
   $('#tabs').hidden = true;
+  delete document.body.dataset.menu;
   $('#yo').hidden = true;
   view().innerHTML = `<div class="login"><div class="login-card">${mascota('abuela', { pose: 'plato', expr: 'sonrisa', cls: 'login-masc', alt: 'La abuela lamorita' })}<p class="wm big">${LOGO}</p>${html}</div></div>`;
 }

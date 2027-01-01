@@ -21,7 +21,7 @@ export const vistaVentas = {
   mount(el) {
     this.el = el;
     limite = 10;
-    el.innerHTML = `<div class="page">
+    el.innerHTML = `<div class="page ancha">
       <div class="page-head"><h1>Ventas</h1><p class="sub" id="v-sub"></p></div>
       <label class="search">${ic('search')}<input id="v-q" type="search" placeholder="Buscar cliente, comentario o folio" value="${esc(q)}" autocomplete="off"></label>
       <div class="chips" id="v-filtros" role="group" aria-label="Filtrar ventas"></div>

@@ -34,7 +34,7 @@ export const vistaClientes = {
   mount(el) {
     this.el = el;
     mapa = null;
-    el.innerHTML = `<div class="page">
+    el.innerHTML = `<div class="page ancha">
       <div class="page-head"><h1>Tiendas</h1><p class="sub" id="c-sub"></p></div>
       ${seg('modo', [['resurtir', `${ic('clock')} Resurtir`], ['ruta', `${ic('nav')} Ruta`], ['mapa', `${ic('map')} Mapa`], ['todos', `${ic('list')} Todos`]], modo, 'tabs3 tabs4')}
       <div id="c-tools" class="tools"></div>
@@ -136,7 +136,7 @@ function htmlResurtir(lista) {
     const inner = xs.map(tarjeta).join('');
     return abierto
       ? `<h2 class="grp">${titulo} <span>${xs.length}</span></h2>${inner}`
-      : `<details class="grp-d"><summary><h2 class="grp">${titulo} <span>${xs.length}</span></h2></summary>${inner}</details>`;
+      : `<details class="grp-d"><summary><h2 class="grp">${titulo} <span>${xs.length}</span></h2></summary><div class="fichas">${inner}</div></details>`;
   };
   return grupo('toca', 'Toca resurtir') + grupo('pronto', 'Pronto') + grupo('aldia', 'Al día')
     + grupo('perdida', 'Sin comprar hace tiempo', false) + grupo('nueva', 'Nuevas, sin compras', false)

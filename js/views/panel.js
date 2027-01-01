@@ -376,7 +376,7 @@ export function abrirRegistrarPago({ persona = 'todos' } = {}) {
 export const vistaSemana = {
   mount(el) {
     this.el = el;
-    el.innerHTML = `<div class="page"><div class="page-head"><h1>Mi pago</h1><p class="sub" id="s-sub"></p></div>${tarjetaHistoria()}<div id="s-body"></div></div>`;
+    el.innerHTML = `<div class="page ancha"><div class="page-head"><h1>Mi pago</h1><p class="sub" id="s-sub"></p></div>${tarjetaHistoria()}<div id="s-body" class="muro"></div></div>`;
     onAct(el, { ped: d => abrirPedido(d.id) });
     this.update();
   },

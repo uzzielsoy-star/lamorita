@@ -54,7 +54,7 @@ function comprimirImagen(file, max = 1100, calidad = 0.6) {
 export const vistaMas = {
   mount(el) {
     this.el = el;
-    el.innerHTML = '<div class="page"><div class="page-head"><h1>Más</h1></div><div id="m-body"></div></div>';
+    el.innerHTML = '<div class="page ancha"><div class="page-head"><h1>Más</h1></div><div id="m-body"></div></div>';
     bindSeg(el, (n, v) => { if (n === 'tema') ponerTema(v); });
     onAct(el, {
       salir: () => cerrarSesion(),
@@ -97,7 +97,7 @@ export const vistaMas = {
       <ul class="menu">${items.map(([href, icon, t, sub]) => `<li><a href="#${href}" class="row">${ic(icon, 'menu-ic')}<span class="row-main"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${ic('next', 'chev')}</a></li>`).join('')}
         <li><button type="button" class="row" data-act="guia">${ic('flag', 'menu-ic')}<span class="row-main"><b>Guía de primeros pasos</b><small>Lo básico de la app, en un minuto</small></span>${ic('next', 'chev')}</button></li>
         <li><button type="button" class="row" data-act="impresora">${ic('print', 'menu-ic')}<span class="row-main"><b>Impresora de tickets</b><small>Conectar e imprimir notas para la tienda</small></span>${ic('next', 'chev')}</button></li></ul>
-      <section class="card"><div class="fv-row"><span class="fv-label">Colores de la app</span>${seg('tema', [['auto', 'Como el teléfono'], ['light', 'Claro'], ['dark', 'Oscuro']], temaActual(), 'lleno')}</div></section>
+      <section class="card"><div class="fv-row"><span class="fv-label">Colores de la app</span>${seg('tema', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']], temaActual(), 'lleno')}</div></section>
       <p class="muted small center">La Morita, galletas caseras. Versión ${VERSION}, ${FECHA_VERSION}.</p>`;
   },
 };
@@ -106,7 +106,7 @@ export const vistaMas = {
 export const vistaProductos = {
   mount(el) {
     this.el = el;
-    el.innerHTML = `<div class="page">${head('Productos y precios', '', S.me.admin ? `<button class="btn primary sm" data-act="nuevo">${ic('plus')} Nuevo</button>` : '')}
+    el.innerHTML = `<div class="page ancha">${head('Productos y precios', '', S.me.admin ? `<button class="btn primary sm" data-act="nuevo">${ic('plus')} Nuevo</button>` : '')}
       <div id="pr-body"></div>${S.me.admin ? '<section class="card" id="pr-rec"></section>' : ''}</div>`;
     onAct(el, {
       nuevo: () => abrirProducto({}),
