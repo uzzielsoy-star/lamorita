@@ -1,6 +1,6 @@
 // Clientes: a quién toca resurtir, mapa, lista completa, ficha del cliente, y alta/edición. En pantalla se llaman Tiendas.
 import {
-  S, TIPOS, ESTATUS, listaResurtir, statsClientes, cliMap, todosPedidos, guardarCliente, resumenItems, subscribe, porCobrar,
+  S, TIPOS, TIPOS_TIENDA, ESTATUS, listaResurtir, statsClientes, cliMap, todosPedidos, guardarCliente, resumenItems, subscribe, porCobrar,
 } from '../store.js';
 import { openSheet, onAct, toast, seg, bindSeg, field, check, pill, empty } from '../ui.js';
 import {
@@ -316,7 +316,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
     title: nuevo ? 'Nuevo cliente' : 'Editar cliente', cls: 'tall',
     body: `<form class="form" autocomplete="off">
       ${field('Nombre de la tienda o persona', `<input name="nombre" value="${esc(c.nombre || '')}" required maxlength="80" autofocus>`)}
-      <div class="fv-row"><span class="fv-label">Precio de siempre</span>${seg('tipoPrecio', Object.entries(TIPOS), c.tipoPrecio || 'MAYOREO')}</div>
+      ${c.miembroId ? '<p class="muted small">Es vendedor y compra a precio vendedor. Su nombre y cómo se le paga se cambian en Más, Equipo.</p>' : `<div class="fv-row"><span class="fv-label">Precio de siempre</span>${seg('tipoPrecio', TIPOS_TIENDA, c.tipoPrecio || 'MAYOREO')}</div>`}
       ${field('WhatsApp', `<input name="whatsapp" type="tel" inputmode="tel" value="${esc(c.whatsapp || '')}" placeholder="10 dígitos">`)}
       ${field('Dirección o referencia', `<input name="direccion" value="${esc(c.direccion || '')}" placeholder="Calle, colonia o enfrente de…">`)}
       <div class="field"><span class="field-label">Ubicación</span>
@@ -351,7 +351,7 @@ export function abrirFormCliente(c = {}, { onSaved } = {}) {
       if (coordsTxt && !g) { toast('La ubicación debe verse así: 21.1250, -101.6860', { tono: 'bad' }); return; }
       const data = {
         ...c, nombre,
-        tipoPrecio: form.querySelector('[data-seg="tipoPrecio"] [aria-checked="true"]')?.dataset.val || 'MAYOREO',
+        tipoPrecio: c.miembroId ? 'VENDEDOR' : form.querySelector('[data-seg="tipoPrecio"] [aria-checked="true"]')?.dataset.val || 'MAYOREO',
         whatsapp: form.whatsapp.value.replace(/\D/g, ''), direccion: form.direccion.value.trim(), correo: form.correo.value.trim(),
         notas: form.notas.value.trim(), lat: g ? g.lat : null, lng: g ? g.lng : null,
         generico: form.generico ? form.generico.checked : !!c.generico,

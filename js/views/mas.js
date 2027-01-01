@@ -2,10 +2,11 @@
 import {
   S, SABORES, ESQUEMAS, CATEGORIAS, guardarProducto, guardarReceta, guardarCompra, borrarCompra, guardarTicket, leerTicket, borrar,
   guardarMiembro, guardarConfig, importar, respaldo, csvVentas, archivarAnio, deudasSemana, nombrePersona, insMap, costoTanda,
-  costoCalculado, lineasDe, categoriaDe, guardarInsumo, pctCocina, condiciones, condicionEn, pctDeCondicion, pctComisionGeneral, reparto, sumaReparto,
+  productosActivos, precioVendedor, compraParaVender, idClienteDe, cliMap, costoCalculado, lineasDe, categoriaDe, guardarInsumo, pctCocina, condiciones, condicionEn, pctDeCondicion, pctComisionGeneral, reparto, sumaReparto,
   historialCon, sePuedeCerrar, abierta,
 } from '../store.js';
 import { abrirImpresora } from './impresora.js';
+import { abrirFormPedido } from './pedido.js';
 import { mostrarGuia } from './guia.js';
 import { onAct, openSheet, toast, field, check, seg, bindSeg, segVal, pill, empty, confirmar } from '../ui.js';
 import { esc, money, money0, fmtNum, pct, fmtFecha, todayIso, toLocalIso, MESES_LARGO, semanaActual } from '../util.js';
@@ -124,7 +125,7 @@ export const vistaProductos = {
       const difiere = calc && Math.abs(calc.total - (+p.costo || 0)) > Math.max(0.05, (+p.costo || 0) * 0.03);
       return `<li><button class="row${p.activo === false ? ' off' : ''}" data-act="ver" data-id="${esc(p.id)}"${admin ? '' : ' tabindex="-1"'}>
         <span class="row-main"><b><i class="dot ${sabor(p)}"></i>${esc(p.nombre)}</b>
-        <small>Menudeo ${money(mm)}, mayoreo ${money(my)}${p.gramos ? `, ${fmtNum(p.gramos)} g` : ''}${p.activo === false ? ', inactivo' : ''}</small>
+        <small>Menudeo ${money(mm)}, mayoreo ${money(my)}${admin ? `, vendedor ${money(precioVendedor(p))}` : ''}${p.gramos ? `, ${fmtNum(p.gramos)} g` : ''}${p.activo === false ? ', inactivo' : ''}</small>
         ${admin ? `<small>Costo ${money(p.costo)}${calc ? `; con tus compras ${difiere ? '<b class="warn-t">' : ''}${money(calc.total)}${difiere ? '</b>' : ''}` : ''}, margen ${pct(mm ? (mm - p.costo) / mm : 0)} menudeo, ${pct(my ? (my - p.costo) / my : 0)} mayoreo</small>` : ''}</span>
         ${admin ? ic('next', 'chev') : ''}</button></li>`;
     }).join('')}</ul>` : empty('Aún no hay productos.');
@@ -153,6 +154,7 @@ function abrirProducto(p = {}) {
       <div id="pr-calc"></div>
       <div class="grid2">${field('Precio menudeo', `<input type="number" name="MENUDEO" inputmode="decimal" step="0.5" min="0" value="${p.precios?.MENUDEO ?? ''}">`)}
       ${field('Precio mayoreo', `<input type="number" name="MAYOREO" inputmode="decimal" step="0.5" min="0" value="${p.precios?.MAYOREO ?? ''}">`)}</div>
+      ${field('Precio vendedor', `<input type="number" name="VENDEDOR" inputmode="decimal" step="0.5" min="0" value="${p.precios?.VENDEDOR || ''}">`, { hint: '<span id="pr-vend"></span>' })}
       <p class="muted small" id="pr-margen"></p>
       ${field('Descripción', `<input name="descripcion" value="${esc(p.descripcion || '')}">`)}
       ${field('Orden en la lista', `<input type="number" name="orden" inputmode="numeric" value="${p.orden ?? (S.productos.length + 1)}">`)}
@@ -164,6 +166,9 @@ function abrirProducto(p = {}) {
   bindSeg(f);
   const pintar = () => {
     const c = +f.costo.value || 0, a = +f.MENUDEO.value || 0, b = +f.MAYOREO.value || 0;
+    const sug = precioVendedor({ costo: c, precios: { MENUDEO: a, MAYOREO: b } }), v = +f.VENDEDOR.value || sug;
+    f.VENDEDOR.placeholder = sug || '';
+    s.el.querySelector('#pr-vend').textContent = v && (a || b) ? `Para quien compra y revende. Vacío, se usa ${money(sug)}. Con ${money(v)}, él gana ${money(b - v)} en tienda o ${money(a - v)} directo, y a ustedes les quedan ${money(v - c)}.` : 'Para quien compra y revende.';
     s.el.querySelector('#pr-margen').textContent = c && (a || b) ? `Ganas ${money(a - c)} por pieza en menudeo (${pct(a ? (a - c) / a : 0)}) y ${money(b - c)} en mayoreo (${pct(b ? (b - c) / b : 0)}).` : '';
     const calc = costoCalculado({ recetaId: f.recetaId.value, gramos: +f.gramos.value, empaque: +f.empaque.value });
     s.el.querySelector('#pr-calc').innerHTML = calc ? `<p class="calc">Con tus últimas compras cuesta <b>${money(calc.total)}</b>: ${money(calc.ingredientes)} de ingredientes${calc.empaque ? ` y ${money(calc.empaque)} de empaque` : ''}.
@@ -177,10 +182,12 @@ function abrirProducto(p = {}) {
     usarCalc: () => { const calc = costoCalculado({ recetaId: f.recetaId.value, gramos: +f.gramos.value, empaque: +f.empaque.value }); if (calc) { f.costo.value = calc.total; pintar(); } },
     ok: () => {
       if (!f.nombre.value.trim()) { toast('Escribe el nombre del producto.', { tono: 'bad' }); return; }
+      const ven = +f.VENDEDOR.value || 0;
+      if (ven && ven < (+f.costo.value || 0)) { toast('El precio vendedor es menor que lo que cuesta hacerlo.', { tono: 'bad' }); return; }
       guardarProducto({
         ...p, nombre: f.nombre.value.trim(), sabor: segVal(f, 'sabor') || 'canela', gramos: f.gramos.value === '' ? null : +f.gramos.value,
         recetaId: f.recetaId.value || null, empaque: f.empaque.value === '' ? null : +f.empaque.value,
-        costo: +f.costo.value || 0, precios: { MENUDEO: +f.MENUDEO.value || 0, MAYOREO: +f.MAYOREO.value || +f.MENUDEO.value || 0 },
+        costo: +f.costo.value || 0, precios: { MENUDEO: +f.MENUDEO.value || 0, MAYOREO: +f.MAYOREO.value || +f.MENUDEO.value || 0, ...(ven ? { VENDEDOR: ven } : {}) },
         descripcion: f.descripcion.value.trim(), orden: +f.orden.value || 99, activo: f.activo.checked,
       });
       s.close();
@@ -402,7 +409,7 @@ export const vistaInsumos = {
 };
 
 // ---------------------------------------------------------------- equipo
-const textoCondicion = c => (c.esquema === 'sueldo' ? `sueldo ${money0(c.sueldoSemanal)} a la semana + ${pct(pctDeCondicion(c), 1)} de la ganancia` : `comisión ${pct(pctDeCondicion(c), 1)} de la ganancia de lo que vende`);
+const textoCondicion = c => (c.esquema === 'precio' ? 'compra a precio vendedor y revende, sin comisión' : c.esquema === 'sueldo' ? `sueldo ${money0(c.sueldoSemanal)} a la semana + ${pct(pctDeCondicion(c), 1)} de la ganancia` : `comisión ${pct(pctDeCondicion(c), 1)} de la ganancia de lo que vende`);
 const textoPago = m => { const t = textoCondicion(condicionEn(m)); return t.charAt(0).toUpperCase() + t.slice(1); };
 export const vistaEquipo = {
   mount(el) {
@@ -413,9 +420,9 @@ export const vistaEquipo = {
   },
   update() {
     this.el.querySelector('#eq-body').innerHTML = S.equipo.length ? `<ul class="list">${S.equipo.map(m => `<li><button class="row${m.activo === false ? ' off' : ''}" data-act="ver" data-id="${esc(m.id)}">
-      <span class="avatar sm">${esc(m.nombre.slice(0, 1))}</span><span class="row-main"><b>${esc(m.nombre)}</b><small>${esc(m.correo || 'Sin correo: no puede entrar')}</small>
+      <span class="avatar sm">${esc(m.nombre.slice(0, 1))}</span><span class="row-main"><b>${esc(m.nombre)}</b><small>${esc(compraParaVender(m) && !m.cocina && !m.admin ? 'No entra a la app' : m.correo || 'Sin correo: no puede entrar')}</small>
       ${m.vende ? `<small>${esc(textoPago(m))}</small>` : ''}
-      <span class="roles">${[m.admin && 'Administra', m.vende && 'Vende', m.cocina && 'Cocina', m.activo === false && 'Inactivo'].filter(Boolean).map(r => pill('mute', r)).join('')}</span></span>${ic('next', 'chev')}</button></li>`).join('')}</ul>`
+      <span class="roles">${[m.admin && 'Administra', m.vende && (compraParaVender(m) ? 'Revende' : 'Vende'), m.cocina && 'Cocina', m.activo === false && 'Inactivo'].filter(Boolean).map(r => pill('mute', r)).join('')}</span></span>${ic('next', 'chev')}</button></li>`).join('')}</ul>`
       : empty('Aún no hay equipo.', 'Agrega a las personas que venden o cocinan.');
   },
 };
@@ -438,7 +445,8 @@ function abrirMiembro(m = {}) {
       ${check('vende', 'Vende', !!m.vende, 'Registra ventas a su nombre y solo ve las suyas.')}
       <div class="esquema" id="esq"${m.vende ? '' : ' hidden'}>
         <div class="fv-row"><span class="fv-label">Cómo se le paga</span>${seg('esquema', Object.entries(ESQUEMAS), vigente.esquema || 'comision')}</div>
-        ${field('Comisión, de la ganancia de lo que vende', `<span class="suffix"><input type="number" name="comision" inputmode="decimal" step="0.1" min="0" max="100" value="${+(pctDeCondicion(vigente) * 100).toFixed(2)}"><i>%</i></span>`, { hint: `La general es ${pct(general, 1)}: el ${pct(S.config.pctVendedores)} del ${pct(S.config.pctSueldos)} de la ganancia, como en tu hoja. Aquí puedes darle otra.` })}
+        <div id="precio-box"${vigente.esquema === 'precio' ? '' : ' hidden'}><p class="calc">Le vendes las galletas más baratas y se queda con lo que gane al revenderlas. No hay comisión ni sueldo que calcular. No entra a la app: cuando se lleve galletas, anótalo en Vender, Cambiar, y elige su nombre.</p></div>
+        <div id="com-box"${vigente.esquema === 'precio' ? ' hidden' : ''}>${field('Comisión, de la ganancia de lo que vende', `<span class="suffix"><input type="number" name="comision" inputmode="decimal" step="0.1" min="0" max="100" value="${+(pctDeCondicion(vigente) * 100).toFixed(2)}"><i>%</i></span>`, { hint: `La general es ${pct(general, 1)}: el ${pct(S.config.pctVendedores)} del ${pct(S.config.pctSueldos)} de la ganancia, como en tu hoja. Aquí puedes darle otra.` })}</div>
         <div id="sueldo-box"${vigente.esquema === 'sueldo' ? '' : ' hidden'}>
           ${field('Sueldo fijo por semana', `<span class="suffix"><input type="number" name="sueldoSemanal" inputmode="decimal" step="50" min="0" value="${vigente.sueldoSemanal || ''}"><i>$</i></span>`, { hint: 'Se le paga cada semana aunque no venda.' })}</div>
         ${field('A partir de', `<input type="date" name="desde" value="${esc(futuras.length ? vigente.desde : hoy)}">`, { hint: 'Si cambias su comisión o su sueldo, las semanas de antes se quedan como estaban. Cuenta completa la semana de esta fecha.' })}
@@ -449,20 +457,24 @@ function abrirMiembro(m = {}) {
       ${check('admin', 'Administra', !!m.admin, 'Ve todo: panel, costos, compras, pagos y ajustes.')}
       ${m.id ? check('activo', 'Activo', m.activo !== false, 'Si lo apagas ya no puede entrar y su sueldo fijo deja de contar.') : ''}
     </form>`,
-    foot: '<button class="btn primary block" data-act="ok">Guardar</button>',
+    foot: `${m.id && compraParaVender(m) && cliMap().has(idClienteDe(m.id)) && m.activo !== false ? `<button class="btn soft" data-act="lleva">${ic('plus')} Se lleva galletas</button>` : ''}<button class="btn primary block" data-act="ok">Guardar</button>`,
   });
   const f = s.el.querySelector('form');
   f.addEventListener('submit', e => e.preventDefault());
   const ejemplo = () => {
-    const esq = segVal(f, 'esquema') || 'comision', p = (+f.comision.value || 0) / 100, sueldo = esq === 'sueldo' ? +f.sueldoSemanal.value || 0 : 0;
+    const esq = segVal(f, 'esquema') || 'comision';
+    if (esq === 'precio') { const b = productosActivos().find(x => +x.gramos === 100) || productosActivos()[0], v = precioVendedor(b), may = +b?.precios?.MAYOREO || 0, men = +b?.precios?.MENUDEO || 0; s.el.querySelector('#esq-ej').textContent = b ? `Ejemplo: 20 de ${b.nombre} te las paga a ${money(v)}, ${money0(v * 20)}. Si las deja en tiendas a ${money(may)} gana ${money0((may - v) * 20)}; si las vende a ${money(men)}, ${money0((men - v) * 20)}.` : ''; return; }
+    const p = (+f.comision.value || 0) / 100, sueldo = esq === 'sueldo' ? +f.sueldoSemanal.value || 0 : 0;
     const venta = 3000, gan = venta * margen;
     s.el.querySelector('#esq-ej').textContent = `Ejemplo: si vende ${money0(venta)} en la semana (unos ${money0(gan)} de ganancia, con tu margen de ${pct(margen)}), cobra ${money0(gan * p + sueldo)}${sueldo ? `: ${money0(gan * p)} de comisión + ${money0(sueldo)} de sueldo` : ''}.`;
   };
-  bindSeg(f, (n, v) => { if (n === 'esquema') { s.el.querySelector('#sueldo-box').hidden = v !== 'sueldo'; ejemplo(); } });
+  bindSeg(f, (n, v) => { if (n === 'esquema') { s.el.querySelector('#sueldo-box').hidden = v !== 'sueldo'; s.el.querySelector('#com-box').hidden = v === 'precio'; s.el.querySelector('#precio-box').hidden = v !== 'precio'; f.desde.closest('.field').hidden = v === 'precio'; ejemplo(); } });
   f.addEventListener('change', e => { if (e.target.name === 'vende') s.el.querySelector('#esq').hidden = !e.target.checked; });
   f.addEventListener('input', ejemplo);
+  f.desde.closest('.field').hidden = vigente.esquema === 'precio';
   ejemplo();
   onAct(s.el, {
+    lleva: () => { s.close(); setTimeout(() => abrirFormPedido({ clienteId: idClienteDe(m.id) }), 240); },
     ok: () => {
       if (!f.nombre.value.trim()) { toast('Escribe el nombre.', { tono: 'bad' }); return; }
       const correo = f.correo.value.trim().toLowerCase();
@@ -471,7 +483,7 @@ function abrirMiembro(m = {}) {
       if (f.vende.checked && esquema === 'sueldo' && !(+f.sueldoSemanal.value > 0)) { toast('Escribe el sueldo fijo por semana.', { tono: 'bad' }); return; }
       const com = f.comision.value === '' ? null : Math.round(+f.comision.value * 100) / 10000;
       const nueva = {
-        desde: (f.vende.checked && f.desde.value) || hoy, esquema: f.vende.checked ? esquema : 'comision',
+        desde: (f.vende.checked && esquema !== 'precio' && f.desde.value) || hoy, esquema: f.vende.checked ? esquema : 'comision',
         comision: com == null || Math.abs(com - general) < 1e-6 ? null : com,
         sueldoSemanal: f.vende.checked && esquema === 'sueldo' ? +f.sueldoSemanal.value || 0 : 0,
       };
@@ -479,7 +491,7 @@ function abrirMiembro(m = {}) {
       const previa = condicionEn(m, nueva.desde);
       const igual = previa.esquema === nueva.esquema && pctDeCondicion(previa) === pctDeCondicion(nueva) && (+previa.sueldoSemanal || 0) === nueva.sueldoSemanal;
       let conds = condiciones(m);
-      if (!igual) conds = [...conds.filter(c => c.desde !== nueva.desde), nueva].sort((a, b) => String(a.desde).localeCompare(String(b.desde)));
+      if (!igual) conds = [...conds.filter(c => c.desde !== nueva.desde && !(esquema === 'precio' && c.desde > hoy)), nueva].sort((a, b) => String(a.desde).localeCompare(String(b.desde)));
       guardarMiembro({
         ...m, nombre: f.nombre.value.trim(), correo, vende: f.vende.checked, cocina: f.cocina.checked, admin: f.admin.checked, activo: f.activo ? f.activo.checked : true,
         condiciones: conds, esquema: undefined, comision: undefined, sueldoSemanal: undefined, sueldoDesde: undefined,

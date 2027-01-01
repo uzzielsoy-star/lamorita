@@ -36,9 +36,11 @@ Está junto al nombre, en el inicio de cada quien. El número son avisos que no 
 
 General es uno solo en pantalla; por dentro se sigue guardando en "Menudeo general" o "Mayoreo general" según el precio, igual que en la hoja.
 
-## Vendedores: solo comisión o sueldo + comisión
+## Vendedores: comisión, sueldo + comisión o precio vendedor
 
 En Más > Equipo, al marcar "Vende", eliges cómo se le paga: **Solo comisión** o **Sueldo + comisión** (sueldo fijo por semana, aunque no venda). La comisión es un % de la **ganancia** de lo que vende (venta menos costo de producto); la general es 28%, el 40% del 70%, como en tu hoja. Cada vendedor puede tener la suya. Los cambios cuentan **a partir de la fecha** que pongas: las semanas anteriores se quedan como estaban.
+
+**Precio vendedor.** La tercera opción es para quien compra las galletas más baratas y se queda con lo que gane al revenderlas. No cobra comisión ni sueldo y no entra a la app. Cuando se lleve galletas: Vender > Cambiar > su nombre (o "Se lleva galletas" en su ficha de Equipo). Si paga después, usa "Me lo debe"; si puede regresar lo que no venda, usa "Consignación" y luego "Liquidar". De la ganancia de esas ventas no sale comisión: cocina y negocio se la reparten en la misma proporción de siempre (con 42% y 30%, es 58% y 42%). El precio se pone en cada producto; si se deja vacío se calcula solo: mayoreo menos la comisión general de la ganancia, redondeado.
 
 Los pagos se registran por persona (o a todos juntos) y cada quien ve en "Mi pago" lo que lleva y lo que se le debe. Si después de pagar una semana se anota, se corrige o se borra una venta de esos días, la diferencia sale en "Sueldos por pagar" como **ajuste de la semana**; lo que se pagó de más se descuenta del siguiente pago. En Cuentas, "¿Cuánto deja cada vendedor?" compara lo que vende contra lo que se le paga.
 

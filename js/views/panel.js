@@ -1,7 +1,7 @@
 // Cuentas (administración) y Mi pago (vendedores y cocina): ventas, reparto, comisiones, sueldos fijos y pagos.
 import {
   S, semanas, reparto, sumaReparto, porPagar, cuentaSemana, deudasSemana, estadoPagoSemana, todosPedidos, aniosConVentas, prodMap,
-  cliMap, nombreCliente, nombrePersona, nombreCocina, porCobrar, registrarPago, statsClientes, pctCocina, pctComisionDe, pctComisionGeneral, eqMap, COCINA,
+  cliMap, nombreCliente, nombrePersona, nombreCocina, porCobrar, registrarPago, statsClientes, pctCocina, pctComisionDe, pctComisionGeneral, eqMap, COCINA, pctCocinaPV,
 } from '../store.js';
 import { onAct, openSheet, toast, field, pill, seg, bindSeg } from '../ui.js';
 import { tarjetaHistoria } from './historias.js';
@@ -135,6 +135,8 @@ export const vistaPanel = {
       if (!c?.pagos.length) return pill('warn', 'Sin pagar');
       return !c.falta ? pill('ok', 'Pagado') : pill('warn', c.falta > 0 ? `Faltan ${money(c.falta)}` : `${money(-c.falta)} de más`);
     };
+    // Lo que compró un vendedor a su precio no lleva comisión.
+    const vendio = p => [Math.abs(p.ganancia - p.ganPV) > 0.004 ? `vendió ${money(p.venta)}; ${pct(p.pct, 1)} de su ganancia de ${money(p.ganancia - p.ganPV)}` : '', p.ganPV ? (Math.abs(p.ganancia - p.ganPV) > 0.004 ? 'lo de precio vendedor va sin comisión' : `${money(p.venta)} a precio vendedor, sin comisión`) : ''].filter(Boolean).join('; ') || `vendió ${money(p.venta)}`;
     const faltan = !enCurso && anio >= (+cfg.pagosDesde || 0) && deudas.some(x => x.falta > 0);
     el.querySelector('#p-reparto').innerHTML = `<h2>¿A dónde va lo de la semana ${sel}?</h2>
       ${segTot > 0 ? `<div class="segbar" role="img" aria-label="${SEG.map(([k, l]) => `${l} ${money(segVals[k])}`).join(', ')}">${SEG.map(([k, l]) => {
@@ -149,13 +151,14 @@ export const vistaPanel = {
         <tr class="sub"><td>${esc(nombreCocina())} (${pct(1 - pc.pctVendedores)} del ${pct(pc.pctSueldos)})</td><td class="n">− ${money(r.cocina)}</td></tr>
         <tr class="sub"><td>Vendedores (${todosGeneral ? `${pct(pc.pctVendedores)} del ${pct(pc.pctSueldos)}` : 'comisiones'})</td><td class="n">− ${money(r.comisiones)}</td></tr>
         ${r.sueldosFijos ? `<tr class="sub"><td>Sueldos fijos de vendedores</td><td class="n">− ${money(r.sueldosFijos)}</td></tr>` : ''}
-        <tr class="strong${r.negocio < 0 ? ' neg' : ''}"><td>Queda para el negocio${todosGeneral && !r.sueldosFijos ? ` (${pct(1 - pc.pctSueldos)})` : ''}</td><td class="n">${money(r.negocio)}</td></tr>
+        <tr class="strong${r.negocio < 0 ? ' neg' : ''}"><td>Queda para el negocio${todosGeneral && !r.sueldosFijos && !r.ganPV ? ` (${pct(1 - pc.pctSueldos)})` : ''}</td><td class="n">${money(r.negocio)}</td></tr>
       </tbody></table>
+      ${r.ganPV > 0 ? `<p class="muted small">Incluye ${money(r.ganPV)} de ganancia a precio vendedor: sin comisión, ${pct(pctCocinaPV(pc))} para cocina y el resto al negocio.</p>` : ''}
       ${r.negocio < 0 ? `<p class="det-linea alerta">${ic('alert')} Esta semana lo que se paga supera la ganancia por ${money(-r.negocio)}.</p>` : ''}
       <h3 class="sec-t">Lo que se paga esta semana</h3>
       ${personas.length || r.cocina > 0 ? `<ul class="list compact">${personas.map(p => {
-        const partes = [p.venta ? `vendió ${money(p.venta)}; ${pct(p.pct, 1)} de su ganancia de ${money(p.ganancia)}` : 'sin ventas', p.sueldo ? `sueldo ${money(p.sueldo)}` : ''].filter(Boolean).join('; ');
-        return `<li class="row-static"><span class="row-main"><b>${esc(nombrePersona(p.id))}</b><small>${esc(partes)}</small></span><span class="row-side"><b>${money(p.total)}</b>${pillPago(p.id)}</span></li>`;
+        const partes = [p.venta ? vendio(p) : 'sin ventas', p.sueldo ? `sueldo ${money(p.sueldo)}` : ''].filter(Boolean).join('; ');
+        return `<li class="row-static"><span class="row-main"><b>${esc(nombrePersona(p.id))}</b><small>${esc(partes)}</small></span><span class="row-side"><b>${money(p.total)}</b>${p.total || !p.ganPV ? pillPago(p.id) : ''}</span></li>`;
       }).join('')}${r.cocina > 0 ? `<li class="row-static"><span class="row-main"><b>${esc(nombreCocina())}</b><small>${pct(1 - pc.pctVendedores)} de los sueldos (${pct(pctCocina(pc))} de la ganancia)</small></span><span class="row-side"><b>${money(r.cocina)}</b>${pillPago(COCINA)}</span></li>` : ''}</ul>` : '<p class="muted">Nada que pagar esta semana.</p>'}
       ${faltan ? `<div class="pago-estado"><button class="btn soft sm" data-act="pagarSem">${ic('check')} Marcar todo pagado</button></div>` : ''}`;
 
@@ -183,7 +186,7 @@ export const vistaPanel = {
     });
     el.querySelector('#p-vend').innerHTML = `<h2>¿Cuánto deja cada vendedor?</h2><p class="muted small">Últimas 8 semanas: su venta menos el costo del producto, la parte de cocina y lo que se le paga.</p>
       ${filasV.length ? `<ul class="list compact">${filasV.map(p => `<li class="row-static"><span class="row-main"><b>${esc(nombrePersona(p.id))}</b>
-        <small>vendió ${money0(p.venta)}; se le paga ${money0(p.total)}${p.sueldo ? ` (${money0(p.comision)} comisión + ${money0(p.sueldo)} sueldo)` : ''}</small></span>
+        <small>vendió ${money0(p.venta)}${p.ganPV && !p.total ? ' (a precio vendedor, sin comisión)' : `; se le paga ${money0(p.total)}`}${p.sueldo ? ` (${money0(p.comision)} comisión + ${money0(p.sueldo)} sueldo)` : ''}</small></span>
         <span class="row-side"><b class="${p.deja < 0 ? 'neg-t' : ''}">${money0(p.deja)}</b><small class="muted">deja al negocio</small></span></li>`).join('')}</ul>` : '<p class="muted">Sin ventas en las últimas 8 semanas.</p>'}`;
 
     // --- gráfica

@@ -58,7 +58,7 @@ export function renglonesTicket(p, ancho = ajustesImpresora().ancho, { conLogo =
       R.push({ t: lr(ult, imp, w) || ult });
       if (!lr(ult, imp, w)) R.push({ t: imp.padStart(w) });
     }
-    if (i.cant > 1) R.push({ t: `   ${money(i.precio)} c/u${i.tipo === 'MAYOREO' ? ', mayoreo' : ''}` });
+    if (i.cant > 1) R.push({ t: `   ${money(i.precio)} c/u${i.tipo === 'MAYOREO' ? ', mayoreo' : i.tipo === 'VENDEDOR' ? ', vendedor' : ''}` });
   }
   R.push({ sep: true });
   R.push({ t: lr('TOTAL', money(p.total), Math.floor(w / 2)) || `TOTAL ${money(p.total)}`, b: true, g: true });

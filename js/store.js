@@ -8,7 +8,9 @@ export const ESTATUS = {
   'CANCELADO': { label: 'Cancelado', tono: 'mute' },
 };
 export const PAGOS = { 'EFECTIVO': 'Efectivo', 'TRANSFERENCIA': 'Transferencia', 'CRÉDITO': 'Crédito' };
-export const TIPOS = { 'MENUDEO': 'Menudeo', 'MAYOREO': 'Mayoreo' };
+export const TIPOS = { 'MENUDEO': 'Menudeo', 'MAYOREO': 'Mayoreo', 'VENDEDOR': 'Precio vendedor' };
+// Los que puede tener una tienda; el de vendedor es solo para quien compra para revender.
+export const TIPOS_TIENDA = ['MENUDEO', 'MAYOREO'].map(k => [k, TIPOS[k]]);
 export const SABORES = { canela: 'Canela', nuez: 'Nuez', otro: 'Otro' };
 export const DEFAULT_CONFIG = {
   negocio: 'La Morita', pctSueldos: 0.7, pctVendedores: 0.4,
@@ -92,7 +94,20 @@ export const nombreCliente = id => { const c = cliMap().get(id); return c?.gener
 export const nombreMiembro = id => eqMap().get(id)?.nombre || '—';
 export const primerNombre = id => nombreMiembro(id).split(' ')[0];
 export const productosActivos = () => S.productos.filter(p => p.activo !== false);
-export const vendedores = () => S.equipo.filter(m => m.vende && m.activo !== false);
+export const vendedores = () => S.equipo.filter(m => m.vende && m.activo !== false && !compraParaVender(m));
+// Vendedor "a precio vendedor": compra las galletas más baratas y se queda con lo que gane al revenderlas. No cobra comisión
+// ni entra a la app: aquí solo se anota lo que se lleva, como venta a un cliente ligado a él.
+export const compraParaVender = m => !!m?.vende && condicionEn(m).esquema === 'precio';
+export const idClienteDe = miembroId => `vend-${miembroId}`;
+// Precio de vendedor de un producto. Si no se ha escrito uno: mayoreo menos la parte de la ganancia que tocaría de comisión,
+// redondeado (a pesos hasta $20, de 5 en 5 de ahí en adelante).
+export function precioVendedor(p) {
+  const puesto = +p?.precios?.VENDEDOR;
+  if (puesto > 0) return puesto;
+  const may = +(p?.precios?.MAYOREO || p?.precios?.MENUDEO) || 0, costo = +p?.costo || 0;
+  const x = may - Math.max(0, may - costo) * pctComisionGeneral(), paso = x > 20 ? 5 : 1;
+  return Math.min(may, Math.round(x / paso) * paso);
+}
 
 export const todosPedidos = () => memoize('todos', () => {
   const liveIds = new Set(S.pedidos.map(p => p.id));
@@ -135,13 +150,17 @@ export function semanas(anio) {
       if (!f || !f.startsWith(String(anio))) continue;
       const { sem } = semanaDe(f);
       let w = m.get(sem);
-      if (!w) m.set(sem, w = { anio, sem, venta: 0, costo: 0, pedidos: 0, kilos: 0, porVendedor: {} });
+      if (!w) m.set(sem, w = { anio, sem, venta: 0, costo: 0, pedidos: 0, kilos: 0, ganPV: 0, porVendedor: {} });
       const t = +p.total || 0, c = +p.costoTotal || 0;
+      // Ganancia de lo vendido a precio de vendedor: él ya se llevó su parte, así que de ahí no sale comisión.
+      const pv = totalesItems((p.items || []).filter(i => i.tipo === 'VENDEDOR')), gpv = pv.total - pv.costoTotal;
+      w.ganPV += gpv;
       w.venta += t;
       w.costo += c;
       w.pedidos++;
       w.kilos += kilosDe(p);
-      const v = (w.porVendedor[p.vendedorId] ||= { venta: 0, costo: 0, pedidos: 0 });
+      const v = (w.porVendedor[p.vendedorId] ||= { venta: 0, costo: 0, pedidos: 0, ganPV: 0 });
+      v.ganPV += gpv;
       v.venta += t;
       v.costo += c;
       v.pedidos++;
@@ -150,7 +169,7 @@ export function semanas(anio) {
   });
 }
 
-export const ESQUEMAS = { comision: 'Solo comisión', sueldo: 'Sueldo + comisión' };
+export const ESQUEMAS = { comision: 'Solo comisión', sueldo: 'Sueldo + comisión', precio: 'Precio vendedor' };
 export const COCINA = 'cocina';
 // Condiciones de pago de cada vendedor, con fecha: un cambio (de comisión o de sueldo) cuenta desde su fecha, no hacia atrás.
 export function condiciones(m) {
@@ -167,6 +186,8 @@ export function condicionEn(m, dia = todayIso()) {
 // A cada vendedor le toca su parte sobre la ganancia de lo que él vendió (40% del 70% = 28%); sumado da tu columna "Vendedores".
 export const pctComisionGeneral = (cfg = S.config) => (+cfg.pctSueldos || 0) * (+cfg.pctVendedores || 0);
 export const pctCocina = (cfg = S.config) => (+cfg.pctSueldos || 0) * (1 - (+cfg.pctVendedores || 0));
+// De lo vendido a precio de vendedor no sale comisión: cocina y negocio se lo reparten en la misma proporción de siempre (42 y 30).
+export const pctCocinaPV = (cfg = S.config) => { const c = pctCocina(cfg), resto = 1 - pctComisionGeneral(cfg); return resto > 0 ? Math.min(1, c / resto) : 0; };
 // Los porcentajes de Ajustes también llevan fecha: un cambio cuenta desde la semana en que se hace y no mueve las ya pagadas.
 export function porcentajesEn(dia = todayIso()) {
   const { pctSueldos, pctVendedores, historialPct } = S.config;
@@ -200,32 +221,33 @@ export function reparto(anio, sem) {
     const fin = finSemana(anio, sem);
     const cfg = porcentajesEn(fin);
     const venta = w?.venta || 0, costo = w?.costo || 0, ganancia = venta - costo;
-    const cocina = Math.max(0, ganancia) * pctCocina(cfg);
+    const ganPV = w?.ganPV || 0;
+    const cocina = Math.max(0, ganancia - ganPV) * pctCocina(cfg) + Math.max(0, ganPV) * pctCocinaPV(cfg);
     const personas = {};
     for (const [id, v] of Object.entries(w?.porVendedor || {})) {
       const pct = pctComisionDe(eqMap().get(id), fin);
       const gan = v.venta - v.costo;
-      personas[id] = { id, venta: v.venta, costo: v.costo, ganancia: gan, pedidos: v.pedidos, pct, comision: Math.max(0, gan) * pct, sueldo: 0, cocina: gan * pctCocina(cfg) };
+      personas[id] = { id, venta: v.venta, costo: v.costo, ganancia: gan, pedidos: v.pedidos, pct, ganPV: v.ganPV, comision: Math.max(0, gan - v.ganPV) * pct, sueldo: 0, cocina: (gan - v.ganPV) * pctCocina(cfg) + v.ganPV * pctCocinaPV(cfg) };
     }
     for (const m of S.equipo) {
       const sf = sueldoFijo(m, anio, sem);
-      if (sf) (personas[m.id] ||= { id: m.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, pct: pctComisionDe(m, fin), comision: 0, sueldo: 0, cocina: 0 }).sueldo = sf;
+      if (sf) (personas[m.id] ||= { id: m.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, ganPV: 0, pct: pctComisionDe(m, fin), comision: 0, sueldo: 0, cocina: 0 }).sueldo = sf;
     }
     let comisiones = 0, sueldosFijos = 0;
     for (const p of Object.values(personas)) { p.total = p.comision + p.sueldo; comisiones += p.comision; sueldosFijos += p.sueldo; }
     return {
-      anio, sem, cfg, venta, costo, ganancia, cocina, comisiones, sueldosFijos, vendedores: comisiones + sueldosFijos,
+      anio, sem, cfg, venta, costo, ganancia, ganPV, cocina, comisiones, sueldosFijos, vendedores: comisiones + sueldosFijos,
       negocio: ganancia - cocina - comisiones - sueldosFijos, personas, margen: venta ? ganancia / venta : 0, pedidos: w?.pedidos || 0, kilos: w?.kilos || 0,
     };
   });
 }
 export function sumaReparto(lista) {
-  const t = { venta: 0, costo: 0, ganancia: 0, cocina: 0, comisiones: 0, sueldosFijos: 0, vendedores: 0, negocio: 0, pedidos: 0, kilos: 0, personas: {} };
+  const t = { venta: 0, costo: 0, ganancia: 0, ganPV: 0, cocina: 0, comisiones: 0, sueldosFijos: 0, vendedores: 0, negocio: 0, pedidos: 0, kilos: 0, personas: {} };
   for (const r of lista) {
-    for (const k of ['venta', 'costo', 'ganancia', 'cocina', 'comisiones', 'sueldosFijos', 'vendedores', 'negocio', 'pedidos', 'kilos']) t[k] += r[k] || 0;
+    for (const k of ['venta', 'costo', 'ganancia', 'ganPV', 'cocina', 'comisiones', 'sueldosFijos', 'vendedores', 'negocio', 'pedidos', 'kilos']) t[k] += r[k] || 0;
     for (const p of Object.values(r.personas || {})) {
-      const x = (t.personas[p.id] ||= { id: p.id, venta: 0, costo: 0, ganancia: 0, pedidos: 0, comision: 0, sueldo: 0, cocina: 0, total: 0 });
-      for (const k of ['venta', 'costo', 'ganancia', 'pedidos', 'comision', 'sueldo', 'cocina', 'total']) x[k] += p[k] || 0;
+      const x = (t.personas[p.id] ||= { id: p.id, venta: 0, costo: 0, ganancia: 0, ganPV: 0, pedidos: 0, comision: 0, sueldo: 0, cocina: 0, total: 0 });
+      for (const k of ['venta', 'costo', 'ganancia', 'ganPV', 'pedidos', 'comision', 'sueldo', 'cocina', 'total']) x[k] += p[k] || 0;
     }
   }
   t.margen = t.venta ? t.ganancia / t.venta : 0;
@@ -499,7 +521,7 @@ export function listaResurtir() {
     const st = statsClientes();
     const out = [];
     for (const c of S.clientes) {
-      if (c.activo === false || c.generico) continue;
+      if (c.activo === false || c.generico || c.miembroId) continue; // a un vendedor no se le visita
       const s = st.get(c.id);
       if (!s?.ultimo) { out.push({ c, s: null, estado: 'nueva', ratio: -1 }); continue; }
       const intervalo = s.intervalo || +S.config.diasResurtir || 7;
@@ -738,7 +760,8 @@ export function contarInsumo(i, real, nota = '') {
 export const escucharMovimientos = (insumoId, cb) => backend.listen('movimientos', { where: ['insumoId', '==', insumoId] }, docs => cb(docs.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''))), fallo('leer movimientos'));
 
 export function accesoDe(m, id) {
-  return { miembroId: id, nombre: m.nombre || '', admin: !!m.admin, vende: !!m.vende, cocina: !!m.cocina, activo: m.activo !== false };
+  const vende = !!m.vende && !compraParaVender(m); // quien compra para revender no anota ventas en la app
+  return { miembroId: id, nombre: m.nombre || '', admin: !!m.admin, vende, cocina: !!m.cocina, activo: m.activo !== false && !!(m.admin || vende || m.cocina) };
 }
 export function guardarMiembro(m, correoAnterior = '') {
   const id = m.id || newId();
@@ -749,6 +772,11 @@ export function guardarMiembro(m, correoAnterior = '') {
   const ops = [{ type: 'set', col: 'equipo', id, data }];
   if (correoAnterior && correoAnterior !== data.correo) ops.push({ type: 'delete', col: 'acceso', id: correoAnterior });
   if (data.correo) ops.push({ type: 'set', col: 'acceso', id: data.correo, data: accesoDe(data, id) });
+  // Su ficha de cliente: a ella se le anota lo que se lleva.
+  const cid = idClienteDe(id), c = cliMap().get(cid), activo = compraParaVender(data) && data.activo !== false;
+  if (c ? c.nombre !== data.nombre || (c.activo !== false) !== activo : activo) {
+    ops.push({ type: 'merge', col: 'clientes', id: cid, data: c ? { nombre: data.nombre, activo } : { nombre: data.nombre, tipoPrecio: 'VENDEDOR', miembroId: id, whatsapp: '', direccion: '', correo: '', notas: '', lat: null, lng: null, generico: false, activo, registrado: todayIso() } });
+  }
   backend.batchWrite(ops).catch(fallo('guardar al equipo'));
   return id;
 }
